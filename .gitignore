@@ -1,0 +1,7 @@
+.env
+.env.local
+.vercel
+node_modules/
+audio/_tmp/
+.DS_Store
+Thumbs.db

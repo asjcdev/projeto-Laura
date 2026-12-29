@@ -1,0 +1,1971 @@
+(function (global) {
+  'use strict';
+
+  const STORAGE_KEY = 'mundo_silabas_laura_v1';
+
+  const DEFAULT_SETTINGS = {
+    voiceMode: 'elevenlabs',
+    elevenLabsDefaultApplied: true,
+    elevenLabsVoiceId: 'FGY2WhTYpPnrIDTdsKH5',
+    elevenLabsApiKey: '',
+    childPhotoDataUrl: '',
+    voiceURI: '',
+    rate: 0.88,
+    speechEnabled: true,
+    showKeyHint: true,
+    showGhostLetter: true,
+    sfxEnabled: true
+  };
+
+  const DEFAULT_PROGRESS = {
+    completedWords: {},
+    completedSyllables: {},
+    nameCompletedCount: 0,
+    stars: 0
+  };
+
+  const state = {
+    screen: 'home', // 'home' | 'words' | 'name' | 'syllables'
+    transitioning: false,
+    runId: 0,
+    lastHintAt: 0,
+    settings: { ...DEFAULT_SETTINGS },
+    progress: { ...DEFAULT_PROGRESS },
+    wordMode: {
+      levelIndex: 0, // 0 = Nível 1 (Vogais)
+      groupIndex: 0, // 0 = 'A' (or 'BA')
+      wordIndex: 0,
+      syllableIndex: 0,
+      letterIndex: 0,
+      completed: false
+    },
+    nameMode: {
+      variant: 'full', // 'full' | 'first'
+      wordIndex: 0,
+      syllableIndex: 0,
+      letterIndex: 0,
+      completed: false
+    },
+    syllableMode: {
+      consonantIndex: 0,
+      syllableIndex: 0,
+      letterIndex: 0,
+      completed: false
+    }
+  };
+
+  const dom = {};
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function cacheDom() {
+    dom.topbar = $('topbar');
+    dom.topbarTitle = $('topbar-title');
+    dom.topbarStars = $('topbar-stars');
+    dom.homeStars = $('home-stars');
+    dom.badgeName = $('badge-name');
+    dom.badgeWords = $('badge-words');
+    dom.badgeSyllables = $('badge-syllables');
+
+    dom.screens = {
+      home: $('screen-home'),
+      words: $('screen-words'),
+      name: $('screen-name'),
+      syllables: $('screen-syllables')
+    };
+
+    // Words screen
+    dom.btnOpenLevels = $('btn-open-levels');
+    dom.currentLevelLabel = $('current-level-label');
+    dom.wordGroupTabs = $('word-group-tabs');
+    dom.wordProgress = $('word-progress');
+    dom.wordIllustration = $('word-illustration');
+    dom.wordPositionBadge = $('word-position-badge');
+    dom.wordPromptBanner = $('word-prompt-banner');
+    dom.wordSyllables = $('word-syllables');
+    dom.wordCompleteBar = $('word-complete-bar');
+    dom.wordKeyboard = $('word-keyboard');
+
+    // Name screen
+    dom.btnNameFull = $('btn-name-full');
+    dom.btnNameFirst = $('btn-name-first');
+    dom.nameAvatar = $('name-avatar');
+    dom.nameSpeechBubble = $('name-speech-bubble');
+    dom.nameSpeechText = $('name-speech-text');
+    dom.namePromptBanner = $('name-prompt-banner');
+    dom.nameWordsContainer = $('name-words-container');
+    dom.nameDiploma = $('name-diploma');
+    dom.diplomaName = $('diploma-name');
+    dom.nameKeyboard = $('name-keyboard');
+
+    // Syllables screen
+    dom.consonantBar = $('consonant-bar');
+    dom.familySyllablesRow = $('family-syllables-row');
+    dom.syllablePromptBanner = $('syllable-prompt-banner');
+    dom.eqLetter0 = $('eq-letter-0');
+    dom.eqLetter1 = $('eq-letter-1');
+    dom.eqResult = $('eq-result');
+    dom.eqExampleEmoji = $('eq-example-emoji');
+    dom.eqExampleWord = $('eq-example-word');
+    dom.syllableCompleteBar = $('syllable-complete-bar');
+    dom.syllableKeyboard = $('syllable-keyboard');
+
+    // Modals
+    dom.modalLevels = $('modal-levels');
+    dom.levelsGrid = $('levels-grid');
+    dom.modalGallery = $('modal-gallery');
+    dom.galleryGrid = $('gallery-grid');
+    dom.galleryTitle = $('gallery-title');
+    dom.modalSettings = $('modal-settings');
+    dom.selectVoice = $('select-voice');
+    dom.voiceHint = $('voice-hint');
+    dom.cacheStatusHint = $('cache-status-hint');
+    dom.sectionElevenLabs = $('section-elevenlabs');
+    dom.sectionOfflineVoice = $('section-offline-voice');
+    dom.sectionBrowserVoice = $('section-browser-voice');
+    dom.selectElVoice = $('select-el-voice');
+    dom.elVoicesHint = $('el-voices-hint');
+    dom.elKeyHint = $('el-key-hint');
+    dom.inputElApiKey = $('input-el-api-key');
+    dom.inputChildPhoto = $('input-child-photo');
+    dom.homeAvatar = $('home-avatar');
+    dom.cardArtName = $('card-art-name');
+    dom.settingsAvatarPreview = $('settings-avatar-preview');
+    dom.btnUsePrincess = $('btn-use-princess');
+    dom.photoStatusHint = $('photo-status-hint');
+    dom.toggleSpeech = $('toggle-speech');
+    dom.toggleKeyHint = $('toggle-key-hint');
+    dom.toggleGhost = $('toggle-ghost');
+    dom.toggleSfx = $('toggle-sfx');
+    dom.confettiLayer = $('confetti-layer');
+  }
+
+  function loadStorage() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed.settings) {
+        state.settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
+        // Migração única: ativa ElevenLabs como padrão mantendo as estrelinhas e progresso da Laura
+        if (!parsed.settings.elevenLabsDefaultApplied) {
+          state.settings.voiceMode = 'elevenlabs';
+          state.settings.elevenLabsDefaultApplied = true;
+          saveStorage();
+        }
+      }
+      if (parsed.progress) {
+        state.progress = {
+          completedWords: parsed.progress.completedWords || {},
+          completedSyllables: parsed.progress.completedSyllables || {},
+          nameCompletedCount: Number(parsed.progress.nameCompletedCount) || 0,
+          stars: Number(parsed.progress.stars) || 0
+        };
+      }
+    } catch (_) {}
+  }
+
+  function saveStorage() {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ settings: state.settings, progress: state.progress })
+      );
+    } catch (_) {}
+  }
+
+  function applySettingsToAudio() {
+    const Audio = global.LauraAudio;
+    Audio.setVoiceMode(state.settings.voiceMode);
+    if (state.settings.elevenLabsVoiceId) {
+      Audio.setElevenLabsVoiceId(state.settings.elevenLabsVoiceId);
+    }
+    if (state.settings.elevenLabsApiKey) {
+      Audio.setElevenLabsApiKey(state.settings.elevenLabsApiKey);
+    }
+    Audio.setVoice(state.settings.voiceURI);
+    Audio.setRate(state.settings.rate);
+    Audio.setEnabled(state.settings.speechEnabled);
+    Audio.setSfxEnabled(state.settings.sfxEnabled);
+  }
+
+  function getCompletedWordCount(words) {
+    return words.reduce((acc, w) => acc + (state.progress.completedWords[w.id] ? 1 : 0), 0);
+  }
+
+  function updateStarsAndBadges() {
+    const wordsDone = getCompletedWordCount(global.LauraData.WORDS);
+    const totalWords = global.LauraData.WORDS.length;
+    const sylDone = Object.keys(state.progress.completedSyllables).length;
+    const totalSyl = global.LauraData.SYLLABLE_FAMILIES.reduce((acc, f) => acc + f.syllables.length, 0);
+
+    dom.homeStars.textContent = String(state.progress.stars);
+    dom.topbarStars.textContent = String(state.progress.stars);
+    dom.badgeWords.textContent = `${wordsDone} / ${totalWords} palavras`;
+    dom.badgeSyllables.textContent = `${sylDone} / ${totalSyl} sílabas`;
+    dom.badgeName.textContent =
+      state.progress.nameCompletedCount > 0
+        ? `Escrito ${state.progress.nameCompletedCount}x ⭐`
+        : 'Escrever agora!';
+  }
+
+  function burstConfetti(count = 42) {
+    const colors = ['#FF6B8B', '#FFD166', '#2EC4B6', '#7B61FF', '#4CC9F0', '#52B788', '#FF9F1C'];
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < count; i++) {
+      const piece = document.createElement('span');
+      piece.className = 'confetti-piece';
+      const left = Math.random() * 100;
+      const delay = Math.random() * 0.45;
+      const duration = 2.0 + Math.random() * 1.4;
+      const color = colors[i % colors.length];
+      piece.style.left = `${left}%`;
+      piece.style.background = color;
+      piece.style.animationDelay = `${delay}s`;
+      piece.style.animationDuration = `${duration}s`;
+      piece.style.transform = `rotate(${Math.floor(Math.random() * 360)}deg)`;
+      frag.appendChild(piece);
+    }
+    dom.confettiLayer.innerHTML = '';
+    dom.confettiLayer.appendChild(frag);
+    setTimeout(() => {
+      dom.confettiLayer.innerHTML = '';
+    }, 3800);
+  }
+
+  function getSyllableInputLetters(syllable) {
+    return syllable.inputLetters || syllable.letters || [];
+  }
+
+  function clearPromptAndShow(el, html, isCelebrate) {
+    el.innerHTML = html;
+    el.classList.toggle('is-celebrate', Boolean(isCelebrate));
+  }
+
+  function renderPromptForSyllable(bannerEl, syllable, activeIdx, prefixText) {
+    const displayLetters = syllable.letters || [];
+    const parts = [];
+    if (prefixText) {
+      parts.push(`<span>${prefixText}</span>`);
+    } else if (activeIdx === 0) {
+      parts.push('<span>Agora digite</span>');
+    } else {
+      parts.push('<span>Muito bem! Agora digite</span>');
+    }
+
+    if (activeIdx === 0) {
+      displayLetters.forEach((ch, idx) => {
+        if (idx > 0) {
+          parts.push(`<span>${idx === displayLetters.length - 1 ? 'e depois o' : 'depois'}</span>`);
+        }
+        parts.push(`<span class="prompt-key-chip ${idx === 0 ? 'chip-active' : ''}">${ch}</span>`);
+      });
+      clearPromptAndShow(bannerEl, parts.join(' '), false);
+    } else {
+      const ch = displayLetters[activeIdx];
+      parts.push(`<span class="prompt-key-chip chip-active">${ch}</span>`);
+      clearPromptAndShow(bannerEl, parts.join(' '), false);
+    }
+  }
+
+  function renderPromptFormula(bannerEl, syllable) {
+    const displayLetters = syllable.letters || [];
+    const chips = displayLetters
+      .map((ch) => `<span class="prompt-key-chip chip-done">${ch}</span>`)
+      .join(' <span>+</span> ');
+    clearPromptAndShow(
+      bannerEl,
+      `${chips} <span>=</span> <span class="prompt-key-chip chip-done">${syllable.text}</span> <span>✨</span>`,
+      true
+    );
+  }
+
+  // ==================== VISUAL KEYBOARD ====================
+  function buildKeyboard(container) {
+    container.innerHTML = '';
+    global.LauraData.KEYBOARD_ROWS.forEach((row) => {
+      const rowEl = document.createElement('div');
+      rowEl.className = 'kb-row';
+      row.forEach((letter) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'kb-key';
+        btn.dataset.key = letter;
+        btn.textContent = letter;
+        btn.setAttribute('aria-label', `Letra ${letter}`);
+        btn.addEventListener('click', () => handleLetterInput(letter));
+        rowEl.appendChild(btn);
+      });
+      container.appendChild(rowEl);
+    });
+  }
+
+  function getActiveKeyboard() {
+    if (state.screen === 'words') return dom.wordKeyboard;
+    if (state.screen === 'name') return dom.nameKeyboard;
+    if (state.screen === 'syllables') return dom.syllableKeyboard;
+    return null;
+  }
+
+  function highlightTargetKey(letter) {
+    const kb = getActiveKeyboard();
+    if (!kb) return;
+    const keys = kb.querySelectorAll('.kb-key');
+    keys.forEach((btn) => {
+      const isTarget = state.settings.showKeyHint && letter && btn.dataset.key === letter;
+      btn.classList.toggle('is-target', Boolean(isTarget));
+    });
+  }
+
+  function flashKey(letter, className, duration = 320) {
+    const kb = getActiveKeyboard();
+    if (!kb || !letter) return;
+    const btn = kb.querySelector(`.kb-key[data-key="${letter}"]`);
+    if (!btn) return;
+    btn.classList.remove('is-correct', 'is-wrong');
+    void btn.offsetWidth;
+    btn.classList.add(className);
+    setTimeout(() => btn.classList.remove(className), duration);
+  }
+
+  // ==================== NAVIGATION ====================
+  function showScreen(name) {
+    state.runId += 1;
+    state.transitioning = false;
+    global.LauraAudio.cancel();
+    closeAllModals();
+
+    state.screen = name;
+    Object.keys(dom.screens).forEach((k) => {
+      dom.screens[k].classList.toggle('hidden', k !== name);
+    });
+
+    const isHome = name === 'home';
+    dom.topbar.classList.toggle('hidden', isHome);
+
+    if (name === 'words') {
+      dom.topbarTitle.textContent = 'Formar Palavras';
+      renderCurrentWord(true);
+    } else if (name === 'name') {
+      dom.topbarTitle.textContent = 'Meu Nome';
+      startNameMode(state.nameMode.variant, true);
+    } else if (name === 'syllables') {
+      dom.topbarTitle.textContent = 'Aprender Sílabas';
+      renderSyllableScreen(true);
+    } else {
+      updateStarsAndBadges();
+    }
+  }
+
+  // ==================== SCREEN 2: FORMAR PALAVRAS (22 NÍVEIS) ====================
+  function getCurrentLevel() {
+    const levels = global.LauraData.LEVELS;
+    return levels[state.wordMode.levelIndex % levels.length];
+  }
+
+  function getCurrentGroup() {
+    const lvl = getCurrentLevel();
+    return lvl.groups[state.wordMode.groupIndex % lvl.groups.length];
+  }
+
+  function getCurrentWordObj() {
+    const grp = getCurrentGroup();
+    return grp.words[state.wordMode.wordIndex % grp.words.length];
+  }
+
+  function resetWordProgressState() {
+    state.wordMode.syllableIndex = 0;
+    state.wordMode.letterIndex = 0;
+    state.wordMode.completed = false;
+    state.transitioning = false;
+  }
+
+  function renderWordsToolbar() {
+    const lvl = getCurrentLevel();
+    const grp = getCurrentGroup();
+
+    dom.currentLevelLabel.textContent = `Nível ${lvl.level} · ${lvl.title}`;
+    dom.wordProgress.textContent = `${state.wordMode.wordIndex + 1} / ${grp.words.length}`;
+
+    dom.wordGroupTabs.innerHTML = '';
+    lvl.groups.forEach((g, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'seg-btn group-tab-btn';
+      const doneCount = getCompletedWordCount(g.words);
+      const allDone = doneCount === g.words.length;
+      if (idx === state.wordMode.groupIndex) btn.classList.add('active');
+      if (allDone) btn.classList.add('group-done');
+      btn.textContent = allDone ? `${g.label} ★` : g.label;
+      btn.addEventListener('click', () => {
+        global.LauraAudio.playClick();
+        state.wordMode.groupIndex = idx;
+        state.wordMode.wordIndex = 0;
+        renderCurrentWord(true);
+      });
+      dom.wordGroupTabs.appendChild(btn);
+    });
+  }
+
+  function renderPositionBadge(wordObj) {
+    const badge = dom.wordPositionBadge;
+    if (wordObj.isVowelLevel) {
+      badge.className = 'position-badge pos-vogal';
+      badge.textContent = `⭐ Começa com a vogal ${wordObj.groupLabel}`;
+      return;
+    }
+    if (wordObj.position === 'inicio') {
+      badge.className = 'position-badge pos-inicio';
+      badge.textContent = `📍 Sílaba ${wordObj.groupLabel} · no INÍCIO`;
+    } else if (wordObj.position === 'meio') {
+      badge.className = 'position-badge pos-meio';
+      badge.textContent = `📍 Sílaba ${wordObj.groupLabel} · no MEIO`;
+    } else {
+      badge.className = 'position-badge pos-fim';
+      badge.textContent = `📍 Sílaba ${wordObj.groupLabel} · no FIM`;
+    }
+  }
+
+  function renderCurrentWord(shouldSpeak) {
+    resetWordProgressState();
+    const wordObj = getCurrentWordObj();
+
+    renderWordsToolbar();
+    renderPositionBadge(wordObj);
+
+    dom.wordIllustration.classList.remove('celebrate-bounce');
+    dom.wordIllustration.innerHTML = global.LauraIllustrations.getWordVisual(wordObj);
+    dom.wordIllustration.setAttribute('aria-label', wordObj.word);
+    dom.wordCompleteBar.classList.add('hidden');
+
+    renderWordSyllables();
+    const syl = wordObj.syllables[0];
+    renderPromptForSyllable(dom.wordPromptBanner, syl, 0);
+    highlightTargetKey(getSyllableInputLetters(syl)[0]);
+
+    if (shouldSpeak) {
+      speakCurrentWordPrompt(true);
+    }
+  }
+
+  function renderWordSyllables() {
+    const wordObj = getCurrentWordObj();
+    const totalLetters = wordObj.word.length;
+    dom.wordSyllables.innerHTML = '';
+    dom.wordSyllables.classList.toggle('is-long', totalLetters >= 8 || wordObj.syllables.length >= 4);
+
+    wordObj.syllables.forEach((syl, sIdx) => {
+      const group = document.createElement('div');
+      group.className = 'syllable-group is-clickable';
+      group.dataset.sylIndex = String(sIdx);
+      group.title = `Clique para ouvir a sílaba ${syl.text}`;
+      group.addEventListener('click', () => {
+        global.LauraAudio.playClick();
+        const phrase =
+          syl.letters.length === 1
+            ? `${syl.ttsSyllable}!`
+            : `${global.LauraAudio.buildSyllableFormula(syl)} ${syl.ttsSyllable}!`;
+        global.LauraAudio.falarTexto(phrase, { triggerEl: group });
+      });
+
+      const isDone = state.wordMode.completed || sIdx < state.wordMode.syllableIndex;
+      const isActive = !state.wordMode.completed && sIdx === state.wordMode.syllableIndex;
+      const isTargetSyl = !wordObj.isVowelLevel && sIdx === wordObj.targetSylIdx;
+
+      if (isDone) group.classList.add('complete');
+      if (isActive) group.classList.add('active');
+      if (isTargetSyl) {
+        group.classList.add('is-target-syl');
+        const dot = document.createElement('span');
+        dot.className = 'syllable-target-dot';
+        dot.textContent = '🎯';
+        group.appendChild(dot);
+      }
+
+      const lettersRow = document.createElement('div');
+      lettersRow.className = 'syllable-letters';
+
+      syl.letters.forEach((ch, lIdx) => {
+        const slot = document.createElement('div');
+        slot.className = 'letter-slot';
+        slot.dataset.syl = String(sIdx);
+        slot.dataset.let = String(lIdx);
+        slot.textContent = ch;
+
+        const isFilled = isDone || (isActive && lIdx < state.wordMode.letterIndex);
+        const isCurrent = isActive && lIdx === state.wordMode.letterIndex;
+        if (isFilled) {
+          slot.classList.add('filled');
+        } else if (isCurrent) {
+          slot.classList.add('active');
+          if (!state.settings.showGhostLetter) slot.classList.add('ghost-hidden');
+        } else if (!state.settings.showGhostLetter) {
+          slot.classList.add('ghost-hidden');
+        }
+        lettersRow.appendChild(slot);
+      });
+
+      const label = document.createElement('div');
+      label.className = 'syllable-label';
+      label.textContent = isDone ? syl.text : '•'.repeat(syl.letters.length);
+
+      group.appendChild(lettersRow);
+      group.appendChild(label);
+      dom.wordSyllables.appendChild(group);
+    });
+  }
+
+  function getPositionCueSpeech(wordObj) {
+    if (wordObj.isVowelLevel) {
+      const vMap = { A: 'á', E: 'é', I: 'i', O: 'ó', U: 'u' };
+      return `Começa com a vogal ${vMap[wordObj.groupId] || wordObj.groupId}!`;
+    }
+    if (wordObj.position === 'inicio') return 'A sílaba está no início!';
+    if (wordObj.position === 'meio') return 'A sílaba está no meio!';
+    return 'A sílaba está no fim!';
+  }
+
+  function speakCurrentWordPrompt(withWordIntro, triggerEl) {
+    const Audio = global.LauraAudio;
+    const wordObj = getCurrentWordObj();
+    if (state.wordMode.completed) {
+      speakWordFinalCelebration(wordObj, triggerEl);
+      return;
+    }
+    const syl = wordObj.syllables[state.wordMode.syllableIndex];
+    const inputLetters = getSyllableInputLetters(syl);
+    const items = [];
+    if (withWordIntro && state.wordMode.syllableIndex === 0 && state.wordMode.letterIndex === 0) {
+      items.push({ text: 'Vamos escrever' });
+      items.push({ pause: 60 });
+      items.push({ text: `${wordObj.ttsWord}!` });
+      items.push({ pause: 220 });
+      items.push({ text: getPositionCueSpeech(wordObj) });
+      items.push({ pause: 220 });
+    }
+    items.push({ text: Audio.buildSyllableFormula(syl) });
+    items.push({ pause: 220 });
+    if (state.wordMode.letterIndex === 0) {
+      items.push({ text: Audio.buildSyllablePrompt(syl) });
+    } else {
+      const nextCh = inputLetters[state.wordMode.letterIndex];
+      items.push({ text: `Agora digite ${Audio.letterName(nextCh)}.` });
+    }
+    Audio.speakSequence(items, { triggerEl });
+  }
+
+  async function speakWordFinalCelebration(wordObj, triggerEl) {
+    const Audio = global.LauraAudio;
+    const myRun = state.runId;
+    const groups = dom.wordSyllables.querySelectorAll('.syllable-group');
+
+    groups.forEach((g, idx) => {
+      setTimeout(() => {
+        if (state.runId !== myRun) return;
+        g.classList.add('pulse-highlight');
+        setTimeout(() => g.classList.remove('pulse-highlight'), 420);
+      }, idx * 420);
+    });
+
+    if (Audio.getVoiceMode() === 'elevenlabs') {
+      const sylList = wordObj.syllables.map((s) => s.ttsSyllable).join('... ');
+      await Audio.falarTexto(`${sylList}... ${wordObj.ttsWord}! Parabéns, Laura!`, { triggerEl });
+      return;
+    }
+
+    const items = [];
+    for (let i = 0; i < wordObj.syllables.length; i++) {
+      items.push({ text: `${wordObj.syllables[i].ttsSyllable}!` });
+      items.push({ pause: 180 });
+    }
+    items.push({ text: `${wordObj.ttsWord}!` });
+    items.push({ pause: 180 });
+    items.push({ text: 'Parabéns, Laura!' });
+
+    await Audio.speakSequence(items, { triggerEl });
+  }
+
+  async function handleWordLetterInput(letter) {
+    const wm = state.wordMode;
+    if (wm.completed) return;
+    const wordObj = getCurrentWordObj();
+    const syl = wordObj.syllables[wm.syllableIndex];
+    const inputLetters = getSyllableInputLetters(syl);
+    const expected = inputLetters[wm.letterIndex];
+
+    if (letter !== expected) {
+      onWrongLetter(letter, expected);
+      return;
+    }
+
+    global.LauraAudio.cancel();
+    global.LauraAudio.playKeyCorrect();
+    flashKey(letter, 'is-correct', 260);
+
+    wm.letterIndex += 1;
+
+    if (wm.letterIndex < inputLetters.length) {
+      renderWordSyllables();
+      renderPromptForSyllable(dom.wordPromptBanner, syl, wm.letterIndex);
+      highlightTargetKey(inputLetters[wm.letterIndex]);
+      global.LauraAudio.speakLetterNext(inputLetters[wm.letterIndex]);
+      return;
+    }
+
+    // Completed this syllable!
+    state.transitioning = true;
+    const myRun = state.runId;
+    const isLastSyllable = wm.syllableIndex === wordObj.syllables.length - 1;
+    wm.syllableIndex += 1;
+    wm.letterIndex = 0;
+
+    renderWordSyllables();
+    renderPromptFormula(dom.wordPromptBanner, syl);
+    highlightTargetKey(null);
+    global.LauraAudio.playSyllableComplete();
+
+    const completedGroup = dom.wordSyllables.querySelector(
+      `.syllable-group[data-syl-index="${wm.syllableIndex - 1}"]`
+    );
+    if (completedGroup) completedGroup.classList.add('pulse-highlight');
+
+    const ok = await global.LauraAudio.speakSyllableResult(syl);
+    if (completedGroup) completedGroup.classList.remove('pulse-highlight');
+    if (state.runId !== myRun || state.screen !== 'words') return;
+
+    if (!isLastSyllable) {
+      const nextSyl = wordObj.syllables[wm.syllableIndex];
+      const nextInput = getSyllableInputLetters(nextSyl);
+      state.transitioning = false;
+      renderWordSyllables();
+      renderPromptForSyllable(dom.wordPromptBanner, nextSyl, 0);
+      highlightTargetKey(nextInput[0]);
+      if (ok !== false) {
+        global.LauraAudio.speakSequence([
+          { text: `Agora a sílaba ${nextSyl.ttsSyllable}!` },
+          { pause: 200 },
+          { text: global.LauraAudio.buildSyllableFormula(nextSyl) },
+          { pause: 220 },
+          { text: global.LauraAudio.buildSyllablePrompt(nextSyl) }
+        ]);
+      }
+      return;
+    }
+
+    // Completed the whole word!
+    wm.completed = true;
+    state.transitioning = false;
+    if (!state.progress.completedWords[wordObj.id]) {
+      state.progress.completedWords[wordObj.id] = true;
+      state.progress.stars += 1;
+      saveStorage();
+      updateStarsAndBadges();
+      renderWordsToolbar();
+    }
+
+    dom.wordIllustration.classList.add('celebrate-bounce');
+    clearPromptAndShow(
+      dom.wordPromptBanner,
+      `<span>🎉 Parabéns, Laura! Você escreveu</span> <span class="prompt-key-chip chip-done">${wordObj.word}</span> <span>🎉</span>`,
+      true
+    );
+    dom.wordCompleteBar.classList.remove('hidden');
+    global.LauraAudio.playWordCelebration();
+    burstConfetti(48);
+
+    await speakWordFinalCelebration(wordObj);
+  }
+
+  function goToNextWord() {
+    global.LauraAudio.playClick();
+    const levels = global.LauraData.LEVELS;
+    const lvl = getCurrentLevel();
+    const grp = getCurrentGroup();
+
+    if (state.wordMode.wordIndex < grp.words.length - 1) {
+      state.wordMode.wordIndex += 1;
+    } else if (state.wordMode.groupIndex < lvl.groups.length - 1) {
+      state.wordMode.groupIndex += 1;
+      state.wordMode.wordIndex = 0;
+    } else {
+      state.wordMode.levelIndex = (state.wordMode.levelIndex + 1) % levels.length;
+      state.wordMode.groupIndex = 0;
+      state.wordMode.wordIndex = 0;
+    }
+    renderCurrentWord(true);
+  }
+
+  // ==================== SCREEN 3: MEU NOME ====================
+  function getNameConfig() {
+    return global.LauraData.NAME_MODES[state.nameMode.variant];
+  }
+
+  function startNameMode(variant, shouldSpeak) {
+    state.runId += 1;
+    state.transitioning = false;
+    state.nameMode.variant = variant || 'full';
+    state.nameMode.wordIndex = 0;
+    state.nameMode.syllableIndex = 0;
+    state.nameMode.letterIndex = 0;
+    state.nameMode.completed = false;
+
+    const cfg = getNameConfig();
+    dom.btnNameFull.classList.toggle('active', state.nameMode.variant === 'full');
+    dom.btnNameFirst.classList.toggle('active', state.nameMode.variant === 'first');
+    dom.nameSpeechText.textContent = cfg.introSpeech;
+    dom.nameDiploma.classList.add('hidden');
+    dom.diplomaName.textContent = cfg.display;
+
+    renderNameTiles();
+    const firstSyl = cfg.words[0].syllables[0];
+    renderPromptForSyllable(dom.namePromptBanner, firstSyl, 0);
+    highlightTargetKey(getSyllableInputLetters(firstSyl)[0]);
+
+    if (shouldSpeak) {
+      speakNameIntroAndCurrent();
+    }
+  }
+
+  function renderNameTiles() {
+    const cfg = getNameConfig();
+    const nm = state.nameMode;
+    dom.nameWordsContainer.innerHTML = '';
+
+    cfg.words.forEach((wordObj, wIdx) => {
+      const wordWrap = document.createElement('div');
+      wordWrap.className = 'name-word-group is-clickable';
+      wordWrap.title = `Clique para ouvir ${wordObj.word}`;
+      wordWrap.addEventListener('click', () => {
+        global.LauraAudio.playClick();
+        global.LauraAudio.falarTexto(wordObj.ttsWord, { triggerEl: wordWrap });
+      });
+      const wordDone = nm.completed || wIdx < nm.wordIndex;
+      if (wordDone) wordWrap.classList.add('word-done');
+
+      wordObj.syllables.forEach((syl, sIdx) => {
+        const sylWrap = document.createElement('div');
+        sylWrap.className = 'name-syllable-group';
+        const sylDone = wordDone || (wIdx === nm.wordIndex && sIdx < nm.syllableIndex);
+        const sylActive = !nm.completed && wIdx === nm.wordIndex && sIdx === nm.syllableIndex;
+        if (sylDone) sylWrap.classList.add('complete');
+        if (sylActive) sylWrap.classList.add('active');
+
+        syl.letters.forEach((ch, lIdx) => {
+          const slot = document.createElement('div');
+          slot.className = 'letter-slot';
+          slot.textContent = ch;
+          const isFilled = sylDone || (sylActive && lIdx < nm.letterIndex);
+          const isCurrent = sylActive && lIdx === nm.letterIndex;
+          if (isFilled) {
+            slot.classList.add('filled');
+          } else if (isCurrent) {
+            slot.classList.add('active');
+            if (!state.settings.showGhostLetter) slot.classList.add('ghost-hidden');
+          } else if (!state.settings.showGhostLetter) {
+            slot.classList.add('ghost-hidden');
+          }
+          sylWrap.appendChild(slot);
+        });
+
+        wordWrap.appendChild(sylWrap);
+      });
+
+      dom.nameWordsContainer.appendChild(wordWrap);
+    });
+  }
+
+  function speakNameIntroAndCurrent(triggerEl) {
+    const Audio = global.LauraAudio;
+    const cfg = getNameConfig();
+    const nm = state.nameMode;
+
+    if (nm.completed) {
+      Audio.falarTexto(cfg.celebrationSpeech, { triggerEl });
+      return;
+    }
+
+    const w = cfg.words[nm.wordIndex];
+    const syl = w.syllables[nm.syllableIndex];
+    const inputLetters = getSyllableInputLetters(syl);
+    const items = [];
+    if (nm.wordIndex === 0 && nm.syllableIndex === 0 && nm.letterIndex === 0) {
+      items.push({ text: cfg.introSpeech });
+      items.push({ pause: 320 });
+      if (cfg.words.length > 1) {
+        items.push({ text: `Vamos começar por ${w.ttsWord}.` });
+        items.push({ pause: 220 });
+      }
+    }
+    if (nm.letterIndex === 0) {
+      items.push({ text: Audio.buildSyllablePrompt(syl) });
+    } else {
+      items.push({ text: `Agora digite ${Audio.letterName(inputLetters[nm.letterIndex])}.` });
+    }
+    Audio.speakSequence(items, { triggerEl });
+  }
+
+  async function handleNameLetterInput(letter) {
+    const nm = state.nameMode;
+    if (nm.completed) return;
+    const cfg = getNameConfig();
+    const wordObj = cfg.words[nm.wordIndex];
+    const syl = wordObj.syllables[nm.syllableIndex];
+    const inputLetters = getSyllableInputLetters(syl);
+    const expected = inputLetters[nm.letterIndex];
+
+    if (letter !== expected) {
+      onWrongLetter(letter, expected);
+      return;
+    }
+
+    global.LauraAudio.cancel();
+    global.LauraAudio.playKeyCorrect();
+    flashKey(letter, 'is-correct', 240);
+    nm.letterIndex += 1;
+
+    if (nm.letterIndex < inputLetters.length) {
+      renderNameTiles();
+      renderPromptForSyllable(dom.namePromptBanner, syl, nm.letterIndex);
+      highlightTargetKey(inputLetters[nm.letterIndex]);
+      global.LauraAudio.speakLetterNext(inputLetters[nm.letterIndex]);
+      return;
+    }
+
+    state.transitioning = true;
+    const myRun = state.runId;
+    const completedWord = nm.syllableIndex === wordObj.syllables.length - 1;
+    const completedAll = completedWord && nm.wordIndex === cfg.words.length - 1;
+
+    if (completedWord) {
+      nm.wordIndex += 1;
+      nm.syllableIndex = 0;
+    } else {
+      nm.syllableIndex += 1;
+    }
+    nm.letterIndex = 0;
+
+    renderNameTiles();
+    renderPromptFormula(dom.namePromptBanner, syl);
+    highlightTargetKey(null);
+    global.LauraAudio.playSyllableComplete();
+
+    const ok = await global.LauraAudio.speakSyllableResult(syl);
+    if (state.runId !== myRun || state.screen !== 'name') return;
+
+    if (!completedAll) {
+      const nextWord = cfg.words[nm.wordIndex];
+      const nextSyl = nextWord.syllables[nm.syllableIndex];
+      state.transitioning = false;
+      renderNameTiles();
+      renderPromptForSyllable(dom.namePromptBanner, nextSyl, 0);
+      highlightTargetKey(getSyllableInputLetters(nextSyl)[0]);
+      if (ok !== false) {
+        const items = [];
+        if (completedWord) {
+          items.push({ text: `${wordObj.ttsWord}!` });
+          items.push({ pause: 260 });
+          items.push({ text: `Agora ${nextWord.ttsWord}!` });
+          items.push({ pause: 220 });
+        }
+        items.push({ text: global.LauraAudio.buildSyllablePrompt(nextSyl) });
+        global.LauraAudio.speakSequence(items);
+      }
+      return;
+    }
+
+    nm.completed = true;
+    state.transitioning = false;
+    state.progress.nameCompletedCount += 1;
+    state.progress.stars += 2;
+    saveStorage();
+    updateStarsAndBadges();
+
+    renderNameTiles();
+    clearPromptAndShow(
+      dom.namePromptBanner,
+      '<span>🎉 Incrível, Laura! Você escreveu seu nome! 🎉</span>',
+      true
+    );
+    dom.nameDiploma.classList.remove('hidden');
+    global.LauraAudio.playWordCelebration();
+    burstConfetti(60);
+    await global.LauraAudio.speak(cfg.celebrationSpeech);
+  }
+
+  // ==================== SCREEN 4: APRENDER SÍLABAS ====================
+  function getCurrentFamily() {
+    return global.LauraData.SYLLABLE_FAMILIES[state.syllableMode.consonantIndex];
+  }
+
+  function getCurrentSyllableItem() {
+    return getCurrentFamily().syllables[state.syllableMode.syllableIndex];
+  }
+
+  function renderSyllableScreen(shouldSpeak) {
+    state.syllableMode.letterIndex = 0;
+    state.syllableMode.completed = false;
+    state.transitioning = false;
+
+    const families = global.LauraData.SYLLABLE_FAMILIES;
+    const fam = getCurrentFamily();
+    const syl = getCurrentSyllableItem();
+
+    dom.consonantBar.innerHTML = '';
+    families.forEach((f, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cons-btn';
+      btn.textContent = f.consonant;
+      if (idx === state.syllableMode.consonantIndex) btn.classList.add('active');
+      const allDone = f.syllables.every((s) => state.progress.completedSyllables[s.text]);
+      if (allDone) btn.classList.add('all-done');
+      btn.addEventListener('click', () => {
+        global.LauraAudio.playClick();
+        state.syllableMode.consonantIndex = idx;
+        state.syllableMode.syllableIndex = 0;
+        renderSyllableScreen(true);
+      });
+      dom.consonantBar.appendChild(btn);
+    });
+
+    dom.familySyllablesRow.innerHTML = '';
+    fam.syllables.forEach((s, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'fam-syl-btn';
+      const isDone = Boolean(state.progress.completedSyllables[s.text]);
+      if (idx === state.syllableMode.syllableIndex) btn.classList.add('active');
+      if (isDone) btn.classList.add('done');
+      btn.textContent = isDone ? `${s.text} ⭐` : s.text;
+      btn.addEventListener('click', () => {
+        global.LauraAudio.playClick();
+        state.syllableMode.syllableIndex = idx;
+        renderSyllableScreen(false);
+        const currentBtn = dom.familySyllablesRow.querySelectorAll('.fam-syl-btn')[idx];
+        const formula = global.LauraAudio.buildSyllableFormula(s);
+        global.LauraAudio.falarTexto(`${formula} ${s.ttsSyllable}!`, { triggerEl: currentBtn || btn });
+      });
+      dom.familySyllablesRow.appendChild(btn);
+    });
+
+    dom.eqExampleEmoji.textContent = syl.emoji;
+    dom.eqExampleWord.textContent = syl.example;
+    dom.syllableCompleteBar.classList.add('hidden');
+
+    renderEquationTiles();
+    renderPromptForSyllable(dom.syllablePromptBanner, syl, 0);
+    highlightTargetKey(getSyllableInputLetters(syl)[0]);
+
+    if (shouldSpeak) {
+      speakCurrentSyllablePrompt();
+    }
+  }
+
+  function renderEquationTiles() {
+    const syl = getCurrentSyllableItem();
+    const sm = state.syllableMode;
+    const hideGhost = !state.settings.showGhostLetter;
+
+    dom.eqLetter0.textContent = syl.letters[0];
+    dom.eqLetter1.textContent = syl.letters[1];
+    dom.eqResult.textContent = syl.text;
+
+    dom.eqLetter0.className = 'eq-tile eq-consonant';
+    dom.eqLetter1.className = 'eq-tile eq-vowel';
+    dom.eqResult.className = 'eq-tile eq-result';
+
+    if (sm.completed || sm.letterIndex > 0) {
+      dom.eqLetter0.classList.add('filled');
+    } else {
+      dom.eqLetter0.classList.add('active');
+      if (hideGhost) dom.eqLetter0.classList.add('ghost-hidden');
+    }
+
+    if (sm.completed || sm.letterIndex > 1) {
+      dom.eqLetter1.classList.add('filled');
+    } else if (sm.letterIndex === 1) {
+      dom.eqLetter1.classList.add('active');
+      if (hideGhost) dom.eqLetter1.classList.add('ghost-hidden');
+    } else if (hideGhost) {
+      dom.eqLetter1.classList.add('ghost-hidden');
+    }
+
+    if (sm.completed) {
+      dom.eqResult.classList.add('revealed');
+    } else if (hideGhost) {
+      dom.eqResult.classList.add('ghost-hidden');
+    }
+  }
+
+  function speakCurrentSyllablePrompt(triggerEl) {
+    const Audio = global.LauraAudio;
+    const syl = getCurrentSyllableItem();
+    if (state.syllableMode.completed) {
+      Audio.speakSyllableResult(syl, { triggerEl });
+      return;
+    }
+    const inputLetters = getSyllableInputLetters(syl);
+    Audio.speakSequence(
+      [
+        { text: Audio.buildSyllableFormula(syl) },
+        { pause: 260 },
+        {
+          text:
+            state.syllableMode.letterIndex === 0
+              ? Audio.buildSyllablePrompt(syl)
+              : `Agora digite ${Audio.letterName(inputLetters[state.syllableMode.letterIndex])}.`
+        }
+      ],
+      { triggerEl }
+    );
+  }
+
+  async function handleSyllableLetterInput(letter) {
+    const sm = state.syllableMode;
+    if (sm.completed) return;
+    const syl = getCurrentSyllableItem();
+    const inputLetters = getSyllableInputLetters(syl);
+    const expected = inputLetters[sm.letterIndex];
+
+    if (letter !== expected) {
+      onWrongLetter(letter, expected);
+      return;
+    }
+
+    global.LauraAudio.cancel();
+    global.LauraAudio.playKeyCorrect();
+    flashKey(letter, 'is-correct', 240);
+    sm.letterIndex += 1;
+
+    if (sm.letterIndex < inputLetters.length) {
+      renderEquationTiles();
+      renderPromptForSyllable(dom.syllablePromptBanner, syl, sm.letterIndex);
+      highlightTargetKey(inputLetters[sm.letterIndex]);
+      global.LauraAudio.speakLetterNext(inputLetters[sm.letterIndex]);
+      return;
+    }
+
+    sm.completed = true;
+    state.transitioning = true;
+    const myRun = state.runId;
+
+    if (!state.progress.completedSyllables[syl.text]) {
+      state.progress.completedSyllables[syl.text] = true;
+      state.progress.stars += 1;
+      saveStorage();
+      updateStarsAndBadges();
+    }
+
+    renderEquationTiles();
+    renderPromptFormula(dom.syllablePromptBanner, syl);
+    highlightTargetKey(null);
+    dom.syllableCompleteBar.classList.remove('hidden');
+    global.LauraAudio.playSyllableComplete();
+    burstConfetti(28);
+
+    const famBtns = dom.familySyllablesRow.querySelectorAll('.fam-syl-btn');
+    if (famBtns[sm.syllableIndex]) {
+      famBtns[sm.syllableIndex].classList.add('done');
+      famBtns[sm.syllableIndex].textContent = `${syl.text} ⭐`;
+    }
+
+    await global.LauraAudio.speakSyllableResult(syl);
+    if (state.runId !== myRun || state.screen !== 'syllables') return;
+    state.transitioning = false;
+  }
+
+  function goToNextSyllable() {
+    global.LauraAudio.playClick();
+    const fam = getCurrentFamily();
+    if (state.syllableMode.syllableIndex < fam.syllables.length - 1) {
+      state.syllableMode.syllableIndex += 1;
+    } else {
+      state.syllableMode.consonantIndex =
+        (state.syllableMode.consonantIndex + 1) % global.LauraData.SYLLABLE_FAMILIES.length;
+      state.syllableMode.syllableIndex = 0;
+    }
+    renderSyllableScreen(true);
+  }
+
+  // ==================== SHARED INPUT HANDLING ====================
+  function onWrongLetter(pressed, expected) {
+    global.LauraAudio.playKeyHint();
+    flashKey(pressed, 'is-wrong', 340);
+    highlightTargetKey(expected);
+
+    const now = Date.now();
+    if (now - state.lastHintAt > 1400) {
+      state.lastHintAt = now;
+      global.LauraAudio.speakGentleHint(expected);
+    }
+  }
+
+  function handleLetterInput(rawLetter) {
+    if (state.transitioning) return;
+    const letter = global.LauraData.stripAccentKeepCedilla(rawLetter);
+    if (!global.LauraData.LETTER_SPEECH[letter]) return;
+
+    if (state.screen === 'words') {
+      handleWordLetterInput(letter);
+    } else if (state.screen === 'name') {
+      handleNameLetterInput(letter);
+    } else if (state.screen === 'syllables') {
+      handleSyllableLetterInput(letter);
+    }
+  }
+
+  function isAnyModalOpen() {
+    return (
+      !dom.modalLevels.classList.contains('hidden') ||
+      !dom.modalGallery.classList.contains('hidden') ||
+      !dom.modalSettings.classList.contains('hidden')
+    );
+  }
+
+  function closeAllModals() {
+    dom.modalLevels.classList.add('hidden');
+    dom.modalGallery.classList.add('hidden');
+    dom.modalSettings.classList.add('hidden');
+  }
+
+  function onKeyDown(e) {
+    if (e.key === 'Escape') {
+      closeAllModals();
+      return;
+    }
+    if (isAnyModalOpen()) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (state.screen === 'home') return;
+
+    if (e.key === ' ') {
+      if (state.screen === 'words' && state.wordMode.completed) {
+        e.preventDefault();
+        goToNextWord();
+      } else if (state.screen === 'syllables' && state.syllableMode.completed) {
+        e.preventDefault();
+        goToNextSyllable();
+      } else if (state.screen === 'name') {
+        e.preventDefault();
+      }
+      return;
+    }
+
+    if (e.key === 'Enter') {
+      if (state.screen === 'words' && state.wordMode.completed) {
+        e.preventDefault();
+        goToNextWord();
+      } else if (state.screen === 'syllables' && state.syllableMode.completed) {
+        e.preventDefault();
+        goToNextSyllable();
+      } else if (state.screen === 'name' && state.nameMode.completed) {
+        e.preventDefault();
+        startNameMode(state.nameMode.variant, true);
+      }
+      return;
+    }
+
+    if (e.key.length === 1) {
+      const normalized = global.LauraData.stripAccentKeepCedilla(e.key);
+      if (global.LauraData.LETTER_SPEECH[normalized]) {
+        e.preventDefault();
+        handleLetterInput(normalized);
+      }
+    }
+  }
+
+  // ==================== MODALS: 22 LEVELS, GALLERY & SETTINGS ====================
+  function openLevelsModal() {
+    global.LauraAudio.playClick();
+    dom.levelsGrid.innerHTML = '';
+
+    global.LauraData.LEVELS.forEach((lvl, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'level-card';
+      const allLevelWords = lvl.groups.reduce((acc, g) => acc.concat(g.words), []);
+      const doneCount = getCompletedWordCount(allLevelWords);
+      const isDone = doneCount === allLevelWords.length && allLevelWords.length > 0;
+      if (idx === state.wordMode.levelIndex) btn.classList.add('active');
+      if (isDone) btn.classList.add('done');
+
+      const num = document.createElement('div');
+      num.className = 'level-num';
+      num.textContent = `Nível ${lvl.level}`;
+
+      const big = document.createElement('div');
+      big.className = 'level-big';
+      big.style.color = lvl.color;
+      big.textContent = lvl.isVowelLevel ? 'Vogais' : lvl.shortLabel;
+
+      const syls = document.createElement('div');
+      syls.className = 'level-syls';
+      syls.textContent = lvl.groups.map((g) => g.label).join(' · ');
+
+      const count = document.createElement('div');
+      count.className = 'level-count';
+      count.textContent = isDone ? `${doneCount}/${allLevelWords.length} ⭐` : `${doneCount}/${allLevelWords.length}`;
+
+      btn.appendChild(num);
+      btn.appendChild(big);
+      btn.appendChild(syls);
+      btn.appendChild(count);
+
+      btn.addEventListener('click', () => {
+        global.LauraAudio.playClick();
+        state.wordMode.levelIndex = idx;
+        state.wordMode.groupIndex = 0;
+        state.wordMode.wordIndex = 0;
+        closeAllModals();
+        renderCurrentWord(true);
+      });
+
+      dom.levelsGrid.appendChild(btn);
+    });
+
+    dom.modalLevels.classList.remove('hidden');
+  }
+
+  function openGallery() {
+    global.LauraAudio.playClick();
+    const lvl = getCurrentLevel();
+    const currentWord = getCurrentWordObj();
+    dom.galleryTitle.textContent = `Nível ${lvl.level} · ${lvl.title}`;
+    dom.galleryGrid.innerHTML = '';
+
+    lvl.groups.forEach((grp, gIdx) => {
+      const section = document.createElement('div');
+      const title = document.createElement('h3');
+      title.className = 'gallery-section-title';
+      title.textContent = lvl.isVowelLevel ? `Vogal ${grp.label}` : `Sílaba ${grp.label}`;
+      section.appendChild(title);
+
+      const grid = document.createElement('div');
+      grid.className = 'gallery-grid';
+      grid.style.padding = '0';
+
+      grp.words.forEach((wordObj, wIdx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'gallery-item';
+        const done = Boolean(state.progress.completedWords[wordObj.id]);
+        if (done) btn.classList.add('done');
+        if (wordObj.id === currentWord.id) btn.classList.add('current');
+
+        const thumb = document.createElement('div');
+        thumb.className = 'gallery-thumb';
+        thumb.innerHTML = global.LauraIllustrations.getWordVisual(wordObj);
+
+        const label = document.createElement('div');
+        label.className = 'gallery-word';
+        label.textContent = wordObj.word;
+
+        btn.appendChild(thumb);
+        btn.appendChild(label);
+
+        if (!wordObj.isVowelLevel) {
+          const posTag = document.createElement('span');
+          const pClass =
+            wordObj.position === 'inicio'
+              ? 'pos-inicio'
+              : wordObj.position === 'meio'
+              ? 'pos-meio'
+              : 'pos-fim';
+          posTag.className = `gallery-pos-tag ${pClass}`;
+          posTag.textContent =
+            wordObj.position === 'inicio' ? 'Início' : wordObj.position === 'meio' ? 'Meio' : 'Fim';
+          btn.appendChild(posTag);
+        }
+
+        if (done) {
+          const star = document.createElement('span');
+          star.className = 'gallery-star';
+          star.textContent = '⭐';
+          btn.appendChild(star);
+        }
+
+        btn.addEventListener('click', () => {
+          global.LauraAudio.playClick();
+          state.wordMode.groupIndex = gIdx;
+          state.wordMode.wordIndex = wIdx;
+          closeAllModals();
+          renderCurrentWord(true);
+        });
+
+        grid.appendChild(btn);
+      });
+
+      section.appendChild(grid);
+      dom.galleryGrid.appendChild(section);
+    });
+
+    dom.modalGallery.classList.remove('hidden');
+  }
+
+  function populateVoices(voices) {
+    const list = voices || global.LauraAudio.getPortugueseVoices();
+    dom.selectVoice.innerHTML = '';
+
+    if (!list.length) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = 'Voz padrão do navegador';
+      dom.selectVoice.appendChild(opt);
+      dom.voiceHint.textContent =
+        'Dica: no Windows, o Microsoft Edge e o Google Chrome trazem vozes bem naturais em português do Brasil.';
+      return;
+    }
+
+    list.forEach((v) => {
+      const opt = document.createElement('option');
+      opt.value = v.voiceURI;
+      opt.textContent = `${v.name} (${v.lang})`;
+      dom.selectVoice.appendChild(opt);
+    });
+
+    if (state.settings.voiceURI && list.some((v) => v.voiceURI === state.settings.voiceURI)) {
+      dom.selectVoice.value = state.settings.voiceURI;
+    } else {
+      dom.selectVoice.value = list[0].voiceURI;
+      state.settings.voiceURI = list[0].voiceURI;
+      global.LauraAudio.setVoice(state.settings.voiceURI);
+    }
+    dom.voiceHint.textContent = `${list.length} voz(es) em português encontrada(s).`;
+  }
+
+  let loadedAccountVoices = [];
+
+  function populateElevenLabsVoices() {
+    if (!dom.selectElVoice) return;
+    const Audio = global.LauraAudio;
+    const presets = Audio.getElevenLabsPresetVoices();
+    const seen = new Set();
+    const combined = [];
+
+    presets.forEach((v) => {
+      if (!seen.has(v.id)) {
+        seen.add(v.id);
+        combined.push({ id: v.id, name: v.name });
+      }
+    });
+    loadedAccountVoices.forEach((v) => {
+      if (!seen.has(v.id)) {
+        seen.add(v.id);
+        const extra = v.category === 'cloned' ? ' (Clonada)' : '';
+        combined.push({ id: v.id, name: `${v.name}${extra}` });
+      }
+    });
+
+    dom.selectElVoice.innerHTML = '';
+    combined.forEach((v) => {
+      const opt = document.createElement('option');
+      opt.value = v.id;
+      opt.textContent = v.name;
+      dom.selectElVoice.appendChild(opt);
+    });
+
+    const activeId = state.settings.elevenLabsVoiceId || Audio.getElevenLabsVoiceId();
+    if (combined.some((v) => v.id === activeId)) {
+      dom.selectElVoice.value = activeId;
+    } else if (combined.length) {
+      dom.selectElVoice.value = combined[0].id;
+    }
+  }
+
+  function updateVoicePanelsVisibility() {
+    const mode = state.settings.voiceMode;
+    if (dom.sectionElevenLabs) dom.sectionElevenLabs.classList.toggle('hidden', mode !== 'elevenlabs');
+    if (dom.sectionOfflineVoice) dom.sectionOfflineVoice.classList.toggle('hidden', mode !== 'recorded');
+    if (dom.sectionBrowserVoice) dom.sectionBrowserVoice.classList.toggle('hidden', mode !== 'browser');
+  }
+
+  function setHintMessage(el, text, tone) {
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove('is-ok', 'is-error');
+    if (tone === 'ok') el.classList.add('is-ok');
+    if (tone === 'error') el.classList.add('is-error');
+  }
+
+  function syncApiKeyFromInput() {
+    if (!dom.inputElApiKey) return;
+    const typedKey = dom.inputElApiKey.value.trim();
+    const savedKey = state.settings.elevenLabsApiKey || global.LauraAudio.getElevenLabsApiKey();
+    if (typedKey && typedKey !== savedKey) {
+      state.settings.elevenLabsApiKey = typedKey;
+      global.LauraAudio.setElevenLabsApiKey(typedKey);
+      saveStorage();
+    }
+  }
+
+  function updateCacheStatusHint() {
+    if (!dom.cacheStatusHint) return;
+    const count = global.LauraAudio.getCacheSize();
+    const err = global.LauraAudio.getLastElevenLabsError() || global.LauraAudio.getElevenLabsErrorReason();
+    const src = global.LauraAudio.getLastAudioSource();
+
+    if (state.settings.voiceMode === 'elevenlabs' && (global.LauraAudio.isElevenLabsDisabled() || err)) {
+      setHintMessage(
+        dom.cacheStatusHint,
+        `⚠️ ElevenLabs falhou (${err}) — usando fallback em português (${count} em cache).`,
+        'error'
+      );
+    } else if (src === 'elevenlabs' || src === 'elevenlabs-cache') {
+      setHintMessage(
+        dom.cacheStatusHint,
+        `✅ Voz da ElevenLabs ativa! Cache em memória: ${count} fala(s) salva(s).`,
+        'ok'
+      );
+    } else {
+      setHintMessage(
+        dom.cacheStatusHint,
+        `Cache em memória: ${count} fala(s) salva(s) nesta sessão (economiza créditos).`,
+        ''
+      );
+    }
+  }
+
+  function buildAvatarMarkup() {
+    if (state.settings.childPhotoDataUrl) {
+      const safeSrc = state.settings.childPhotoDataUrl.replace(/"/g, '&quot;');
+      return `<div class="child-photo-frame"><img class="child-photo-img" src="${safeSrc}" alt="Foto da Laura"></div>`;
+    }
+    return global.LauraIllustrations.getIllustration('laura');
+  }
+
+  function renderChildAvatars() {
+    const markup = buildAvatarMarkup();
+    [dom.homeAvatar, dom.cardArtName, dom.nameAvatar, dom.settingsAvatarPreview].forEach((el) => {
+      if (el) el.innerHTML = markup;
+    });
+    if (dom.btnUsePrincess) {
+      const usingPrincess = !state.settings.childPhotoDataUrl;
+      dom.btnUsePrincess.classList.toggle('is-current-avatar', usingPrincess);
+    }
+  }
+
+  function processAndSaveChildPhoto(file) {
+    if (!file || !file.type || !file.type.startsWith('image/')) {
+      setHintMessage(dom.photoStatusHint, '⚠️ Escolha um arquivo de imagem válido (JPG, PNG ou WebP).', 'error');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => {
+      setHintMessage(dom.photoStatusHint, '⚠️ Não foi possível ler essa imagem. Tente outra foto.', 'error');
+    };
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => {
+        setHintMessage(dom.photoStatusHint, '⚠️ Formato de imagem inválido. Tente JPG ou PNG.', 'error');
+      };
+      img.onload = () => {
+        try {
+          const size = 360;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          const natW = img.naturalWidth || img.width;
+          const natH = img.naturalHeight || img.height;
+          const cropSide = Math.min(natW, natH);
+          const sx = Math.max(0, (natW - cropSide) / 2);
+          const sy = Math.max(0, (natH - cropSide) * 0.25);
+          ctx.drawImage(img, sx, sy, cropSide, cropSide, 0, 0, size, size);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          state.settings.childPhotoDataUrl = dataUrl;
+          saveStorage();
+          renderChildAvatars();
+          global.LauraAudio.playSyllableComplete();
+          setHintMessage(
+            dom.photoStatusHint,
+            '✅ Foto salva! Você pode voltar para a princesinha quando quiser.',
+            'ok'
+          );
+        } catch (_) {
+          setHintMessage(dom.photoStatusHint, '⚠️ Não foi possível salvar a foto neste navegador.', 'error');
+        }
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function openSettings() {
+    global.LauraAudio.playClick();
+    renderChildAvatars();
+    populateElevenLabsVoices();
+    populateVoices();
+    updateVoicePanelsVisibility();
+    updateCacheStatusHint();
+    if (dom.photoStatusHint) {
+      setHintMessage(
+        dom.photoStatusHint,
+        state.settings.childPhotoDataUrl
+          ? '✅ Usando a foto enviada (salva apenas neste computador).'
+          : 'A foto fica salva apenas neste computador (nunca sai do navegador).',
+        state.settings.childPhotoDataUrl ? 'ok' : ''
+      );
+    }
+    if (dom.inputElApiKey) {
+      dom.inputElApiKey.value = state.settings.elevenLabsApiKey || global.LauraAudio.getElevenLabsApiKey();
+      const usingProxy = global.LauraAudio.isUsingServerProxy();
+      dom.inputElApiKey.placeholder = usingProxy
+        ? 'Opcional (servidor Vercel já configurado)'
+        : 'sk_...';
+      if (dom.elKeyHint) {
+        if (usingProxy) {
+          setHintMessage(
+            dom.elKeyHint,
+            '🔒 Modo servidor ativo (Vercel): a chave fica escondida no servidor — não precisa preencher nada aqui!',
+            'ok'
+          );
+        } else {
+          dom.elKeyHint.classList.remove('is-ok', 'is-error');
+          dom.elKeyHint.innerHTML =
+            'A chave fica salva apenas neste computador e precisa de <strong>Text to Speech</strong> (e opcionalmente <strong>Voices: Read</strong>).';
+        }
+      }
+    }
+    dom.toggleSpeech.checked = state.settings.speechEnabled;
+    dom.toggleKeyHint.checked = state.settings.showKeyHint;
+    dom.toggleGhost.checked = state.settings.showGhostLetter;
+    dom.toggleSfx.checked = state.settings.sfxEnabled;
+    document.querySelectorAll('.voice-mode-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.voiceMode === state.settings.voiceMode);
+    });
+    document.querySelectorAll('.rate-btn').forEach((btn) => {
+      btn.classList.toggle('active', Math.abs(Number(btn.dataset.rate) - state.settings.rate) < 0.02);
+    });
+    dom.modalSettings.classList.remove('hidden');
+  }
+
+  function refreshCurrentScreenVisuals() {
+    if (state.screen === 'words') {
+      renderWordSyllables();
+      const wordObj = getCurrentWordObj();
+      highlightTargetKey(
+        state.wordMode.completed
+          ? null
+          : getSyllableInputLetters(wordObj.syllables[state.wordMode.syllableIndex])[
+              state.wordMode.letterIndex
+            ]
+      );
+    } else if (state.screen === 'name') {
+      renderNameTiles();
+      const cfg = getNameConfig();
+      highlightTargetKey(
+        state.nameMode.completed
+          ? null
+          : getSyllableInputLetters(
+              cfg.words[state.nameMode.wordIndex].syllables[state.nameMode.syllableIndex]
+            )[state.nameMode.letterIndex]
+      );
+    } else if (state.screen === 'syllables') {
+      renderEquationTiles();
+      const syl = getCurrentSyllableItem();
+      highlightTargetKey(
+        state.syllableMode.completed ? null : getSyllableInputLetters(syl)[state.syllableMode.letterIndex]
+      );
+    }
+  }
+
+  function repeatCurrentAudio(triggerEl) {
+    global.LauraAudio.playClick();
+    if (state.screen === 'words') {
+      speakCurrentWordPrompt(true, triggerEl);
+    } else if (state.screen === 'name') {
+      speakNameIntroAndCurrent(triggerEl);
+    } else if (state.screen === 'syllables') {
+      speakCurrentSyllablePrompt(triggerEl);
+    }
+  }
+
+  // ==================== INIT ====================
+  function bindEvents() {
+    document.querySelectorAll('.mode-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        global.LauraAudio.playClick();
+        showScreen(card.dataset.mode);
+      });
+    });
+
+    const btnWelcome = $('btn-home-welcome');
+    btnWelcome.addEventListener('click', () => {
+      global.LauraAudio.playClick();
+      global.LauraAudio.falarTexto(
+        'Olá, Laura! Vamos brincar com sílabas e formar palavras?',
+        { triggerEl: btnWelcome }
+      );
+    });
+
+    $('btn-home').addEventListener('click', () => {
+      global.LauraAudio.playClick();
+      showScreen('home');
+    });
+    const btnRepeat = $('btn-repeat');
+    btnRepeat.addEventListener('click', () => repeatCurrentAudio(btnRepeat));
+    $('btn-settings-top').addEventListener('click', openSettings);
+    $('btn-settings-home').addEventListener('click', openSettings);
+
+    // Words controls
+    dom.btnOpenLevels.addEventListener('click', openLevelsModal);
+    $('btn-open-gallery').addEventListener('click', openGallery);
+    dom.wordIllustration.classList.add('is-clickable');
+    dom.wordIllustration.title = 'Clique para ouvir a palavra';
+    dom.wordIllustration.addEventListener('click', () => {
+      global.LauraAudio.playClick();
+      global.LauraAudio.falarTexto(`${getCurrentWordObj().ttsWord}!`, {
+        triggerEl: dom.wordIllustration
+      });
+    });
+    const btnWordListen = $('btn-word-listen');
+    btnWordListen.addEventListener('click', () => {
+      global.LauraAudio.playClick();
+      global.LauraAudio.falarTexto(`${getCurrentWordObj().ttsWord}!`, {
+        triggerEl: btnWordListen
+      });
+    });
+    $('btn-word-next').addEventListener('click', goToNextWord);
+
+    // Name controls
+    dom.btnNameFull.addEventListener('click', () => {
+      global.LauraAudio.playClick();
+      startNameMode('full', true);
+    });
+    dom.btnNameFirst.addEventListener('click', () => {
+      global.LauraAudio.playClick();
+      startNameMode('first', true);
+    });
+    const btnNameReadNow = $('btn-name-read-now');
+    btnNameReadNow.addEventListener('click', () => {
+      global.LauraAudio.playClick();
+      const cfg = getNameConfig();
+      global.LauraAudio.falarTexto(cfg.introSpeech, { triggerEl: btnNameReadNow });
+    });
+    $('btn-name-restart').addEventListener('click', () => {
+      global.LauraAudio.playClick();
+      startNameMode(state.nameMode.variant, true);
+    });
+    dom.nameSpeechBubble.addEventListener('click', () => {
+      global.LauraAudio.falarTexto(getNameConfig().introSpeech, {
+        triggerEl: dom.nameSpeechBubble
+      });
+    });
+    const btnNameListenFinal = $('btn-name-listen-final');
+    btnNameListenFinal.addEventListener('click', () => {
+      global.LauraAudio.falarTexto(getNameConfig().celebrationSpeech, {
+        triggerEl: btnNameListenFinal
+      });
+    });
+    $('btn-name-again').addEventListener('click', () => {
+      global.LauraAudio.playClick();
+      startNameMode(state.nameMode.variant, true);
+    });
+
+    // Syllables controls
+    const btnSylListen = $('btn-syl-listen');
+    btnSylListen.addEventListener('click', () => {
+      global.LauraAudio.speakSyllableResult(getCurrentSyllableItem(), {
+        triggerEl: btnSylListen
+      });
+    });
+    dom.eqResult.classList.add('is-clickable');
+    dom.eqResult.title = 'Clique para ouvir a sílaba';
+    dom.eqResult.addEventListener('click', () => {
+      global.LauraAudio.playClick();
+      const syl = getCurrentSyllableItem();
+      const formula = global.LauraAudio.buildSyllableFormula(syl);
+      global.LauraAudio.falarTexto(`${formula} ${syl.ttsSyllable}!`, {
+        triggerEl: dom.eqResult
+      });
+    });
+    const eqExample = $('eq-example');
+    eqExample.classList.add('is-clickable');
+    eqExample.title = 'Clique para ouvir o exemplo';
+    eqExample.addEventListener('click', () => {
+      global.LauraAudio.playClick();
+      const syl = getCurrentSyllableItem();
+      global.LauraAudio.falarTexto(`${syl.ttsSyllable} de ${syl.example}!`, {
+        triggerEl: eqExample
+      });
+    });
+    $('btn-syl-next').addEventListener('click', goToNextSyllable);
+
+    // Modal close buttons & backdrop clicks
+    document.querySelectorAll('.modal-close').forEach((btn) => {
+      btn.addEventListener('click', closeAllModals);
+    });
+    [dom.modalLevels, dom.modalGallery, dom.modalSettings].forEach((backdrop) => {
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) closeAllModals();
+      });
+    });
+
+    // Photo / Avatar controls
+    const triggerPhotoPicker = () => {
+      global.LauraAudio.playClick();
+      if (dom.inputChildPhoto) dom.inputChildPhoto.click();
+    };
+    const btnHomePhotoUpload = $('btn-home-photo-upload');
+    if (btnHomePhotoUpload) btnHomePhotoUpload.addEventListener('click', triggerPhotoPicker);
+    const btnUploadPhoto = $('btn-upload-photo');
+    if (btnUploadPhoto) btnUploadPhoto.addEventListener('click', triggerPhotoPicker);
+    if (dom.inputChildPhoto) {
+      dom.inputChildPhoto.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) processAndSaveChildPhoto(file);
+        dom.inputChildPhoto.value = '';
+      });
+    }
+    if (dom.btnUsePrincess) {
+      dom.btnUsePrincess.addEventListener('click', () => {
+        global.LauraAudio.playClick();
+        state.settings.childPhotoDataUrl = '';
+        saveStorage();
+        renderChildAvatars();
+        setHintMessage(dom.photoStatusHint, '👑 Usando a princesinha padrão!', 'ok');
+      });
+    }
+
+    // Settings controls
+    document.querySelectorAll('.voice-mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.settings.voiceMode = btn.dataset.voiceMode;
+        global.LauraAudio.setVoiceMode(state.settings.voiceMode);
+        document.querySelectorAll('.voice-mode-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        updateVoicePanelsVisibility();
+        updateCacheStatusHint();
+        saveStorage();
+      });
+    });
+    if (dom.selectElVoice) {
+      dom.selectElVoice.addEventListener('change', () => {
+        state.settings.elevenLabsVoiceId = dom.selectElVoice.value;
+        global.LauraAudio.setElevenLabsVoiceId(state.settings.elevenLabsVoiceId);
+        saveStorage();
+        if (dom.elVoicesHint) {
+          const chosen = dom.selectElVoice.options[dom.selectElVoice.selectedIndex];
+          dom.elVoicesHint.textContent = `Voz selecionada: ${chosen ? chosen.textContent : dom.selectElVoice.value}`;
+        }
+      });
+    }
+    const btnTestElVoice = $('btn-test-el-voice');
+    if (btnTestElVoice) {
+      btnTestElVoice.addEventListener('click', async () => {
+        syncApiKeyFromInput();
+        global.LauraAudio.resetElevenLabsState();
+        setHintMessage(dom.elVoicesHint, 'Testando voz na ElevenLabs...', '');
+        await global.LauraAudio.falarTexto('Olá, Laura! Vamos formar a palavra bala!', {
+          triggerEl: btnTestElVoice
+        });
+        updateCacheStatusHint();
+        const err = global.LauraAudio.getLastElevenLabsError();
+        const src = global.LauraAudio.getLastAudioSource();
+        if (err) {
+          setHintMessage(
+            dom.elVoicesHint,
+            `⚠️ ElevenLabs falhou (${err}) — usando fallback em português.`,
+            'error'
+          );
+        } else if (src === 'elevenlabs' || src === 'elevenlabs-cache') {
+          setHintMessage(
+            dom.elVoicesHint,
+            src === 'elevenlabs-cache'
+              ? '✅ Voz da ElevenLabs tocando (do cache — 0 créditos gastos)!'
+              : '✅ Voz da ElevenLabs funcionando perfeitamente!',
+            'ok'
+          );
+        }
+      });
+    }
+    const btnLoadElVoices = $('btn-load-el-voices');
+    if (btnLoadElVoices) {
+      btnLoadElVoices.addEventListener('click', async () => {
+        syncApiKeyFromInput();
+        btnLoadElVoices.disabled = true;
+        setHintMessage(dom.elVoicesHint, 'Buscando vozes na sua conta ElevenLabs...', '');
+        const res = await global.LauraAudio.fetchElevenLabsVoices();
+        btnLoadElVoices.disabled = false;
+        if (res.ok && res.voices.length) {
+          loadedAccountVoices = res.voices;
+          populateElevenLabsVoices();
+          setHintMessage(
+            dom.elVoicesHint,
+            `✅ ${res.voices.length} voz(es) carregada(s) da sua conta ElevenLabs!`,
+            'ok'
+          );
+        } else {
+          setHintMessage(
+            dom.elVoicesHint,
+            `⚠️ Não foi possível listar a conta: ${res.error}`,
+            'error'
+          );
+        }
+      });
+    }
+    const btnToggleElKey = $('btn-toggle-el-key');
+    if (btnToggleElKey && dom.inputElApiKey) {
+      btnToggleElKey.addEventListener('click', () => {
+        dom.inputElApiKey.type = dom.inputElApiKey.type === 'password' ? 'text' : 'password';
+      });
+    }
+    const btnSaveElKey = $('btn-save-el-key');
+    if (btnSaveElKey && dom.inputElApiKey) {
+      btnSaveElKey.addEventListener('click', async () => {
+        const newKey = dom.inputElApiKey.value.trim();
+        state.settings.elevenLabsApiKey = newKey;
+        global.LauraAudio.setElevenLabsApiKey(newKey);
+        saveStorage();
+        updateCacheStatusHint();
+        if (!newKey) {
+          setHintMessage(dom.elVoicesHint, 'Voltando para a chave padrão do arquivo audio.js.', '');
+          return;
+        }
+        setHintMessage(dom.elVoicesHint, 'Chave salva! Verificando acesso na ElevenLabs...', '');
+        const res = await global.LauraAudio.fetchElevenLabsVoices();
+        if (res.ok && res.voices.length) {
+          loadedAccountVoices = res.voices;
+          populateElevenLabsVoices();
+          setHintMessage(
+            dom.elVoicesHint,
+            `✅ Chave válida! ${res.voices.length} voz(es) carregada(s) — clique em "Testar 🔊".`,
+            'ok'
+          );
+        } else if (/voices_read/i.test(res.error)) {
+          setHintMessage(
+            dom.elVoicesHint,
+            'Chave salva! Clique em "Testar 🔊" para verificar a permissão Text to Speech.',
+            ''
+          );
+        } else {
+          setHintMessage(
+            dom.elVoicesHint,
+            `⚠️ Atenção ao validar a chave: ${res.error}`,
+            'error'
+          );
+        }
+      });
+    }
+    const btnTestOfflineVoice = $('btn-test-offline-voice');
+    if (btnTestOfflineVoice) {
+      btnTestOfflineVoice.addEventListener('click', async () => {
+        await global.LauraAudio.falarTexto('Olá, Laura! Bê com á faz bá! Vamos formar a palavra bala!', {
+          triggerEl: btnTestOfflineVoice
+        });
+      });
+    }
+    dom.selectVoice.addEventListener('change', () => {
+      state.settings.voiceURI = dom.selectVoice.value;
+      global.LauraAudio.setVoice(state.settings.voiceURI);
+      saveStorage();
+    });
+    const btnTestVoice = $('btn-test-voice');
+    btnTestVoice.addEventListener('click', async () => {
+      await global.LauraAudio.falarTexto('Olá, Laura! Bê com á faz bá! Vamos formar a palavra bala!', {
+        triggerEl: btnTestVoice
+      });
+      updateCacheStatusHint();
+    });
+    document.querySelectorAll('.rate-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.settings.rate = Number(btn.dataset.rate);
+        global.LauraAudio.setRate(state.settings.rate);
+        document.querySelectorAll('.rate-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        saveStorage();
+      });
+    });
+    dom.toggleSpeech.addEventListener('change', () => {
+      state.settings.speechEnabled = dom.toggleSpeech.checked;
+      global.LauraAudio.setEnabled(state.settings.speechEnabled);
+      saveStorage();
+    });
+    dom.toggleKeyHint.addEventListener('change', () => {
+      state.settings.showKeyHint = dom.toggleKeyHint.checked;
+      saveStorage();
+      refreshCurrentScreenVisuals();
+    });
+    dom.toggleGhost.addEventListener('change', () => {
+      state.settings.showGhostLetter = dom.toggleGhost.checked;
+      saveStorage();
+      refreshCurrentScreenVisuals();
+    });
+    dom.toggleSfx.addEventListener('change', () => {
+      state.settings.sfxEnabled = dom.toggleSfx.checked;
+      global.LauraAudio.setSfxEnabled(state.settings.sfxEnabled);
+      saveStorage();
+    });
+    $('btn-reset-progress').addEventListener('click', () => {
+      if (window.confirm('Tem certeza que deseja zerar todas as estrelinhas da Laura?')) {
+        state.progress = {
+          completedWords: {},
+          completedSyllables: {},
+          nameCompletedCount: 0,
+          stars: 0
+        };
+        saveStorage();
+        updateStarsAndBadges();
+        closeAllModals();
+        refreshCurrentScreenVisuals();
+      }
+    });
+
+    window.addEventListener('keydown', onKeyDown);
+  }
+
+  function init() {
+    cacheDom();
+    loadStorage();
+    applySettingsToAudio();
+
+    renderChildAvatars();
+    $('card-art-words').innerHTML = global.LauraIllustrations.getIllustration('bala');
+
+    buildKeyboard(dom.wordKeyboard);
+    buildKeyboard(dom.nameKeyboard);
+    buildKeyboard(dom.syllableKeyboard);
+
+    global.LauraAudio.initVoices(populateVoices);
+    global.LauraAudio.setStateChangeListener((status, _el, source) => {
+      if (dom.modalSettings.classList.contains('hidden')) return;
+      if (status === 'playing') {
+        updateCacheStatusHint();
+        if (state.settings.voiceMode === 'elevenlabs') {
+          if (source === 'elevenlabs' || source === 'elevenlabs-cache') {
+            setHintMessage(
+              dom.elVoicesHint,
+              source === 'elevenlabs-cache'
+                ? '✅ Voz da ElevenLabs tocando (do cache — 0 créditos gastos)!'
+                : '✅ Voz da ElevenLabs tocando!',
+              'ok'
+            );
+          } else {
+            const err = global.LauraAudio.getLastElevenLabsError();
+            setHintMessage(
+              dom.elVoicesHint,
+              `⚠️ ElevenLabs falhou (${err || 'erro'}) — usando fallback do Windows/navegador.`,
+              'error'
+            );
+          }
+        }
+      }
+    });
+    bindEvents();
+    updateStarsAndBadges();
+  }
+
+  global.LauraApp = {
+    init,
+    showScreen,
+    getState: () => state
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})(window);

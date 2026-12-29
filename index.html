@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mundo das Sílabas da Laura</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="confetti-layer" aria-hidden="true"></div>
+
+  <div id="audio-status-pill" class="audio-status-pill hidden" aria-live="polite">
+    <span class="audio-wave" aria-hidden="true"><span></span><span></span><span></span></span>
+    <span id="audio-status-text">Falando...</span>
+  </div>
+
+  <div class="app-shell">
+    <input id="input-child-photo" type="file" accept="image/*" class="hidden">
+    <!-- Top bar (shown on sub-screens) -->
+    <header id="topbar" class="topbar hidden">
+      <button id="btn-home" class="pill-btn pill-home" type="button" aria-label="Voltar para o início">
+        <span aria-hidden="true">🏠</span>
+        <span>Início</span>
+      </button>
+
+      <div id="topbar-title" class="topbar-title">Formar Palavras</div>
+
+      <div class="topbar-actions">
+        <div class="star-badge" aria-label="Estrelinhas conquistadas">
+          <span aria-hidden="true">⭐</span>
+          <span id="topbar-stars">0</span>
+        </div>
+        <button id="btn-repeat" class="pill-btn pill-audio" type="button" title="Ouvir novamente">
+          <span aria-hidden="true">🔊</span>
+          <span>Ouvir</span>
+        </button>
+        <button id="btn-settings-top" class="pill-btn pill-settings" type="button" title="Área dos Pais">
+          <span aria-hidden="true">⚙️</span>
+          <span>Pais</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- SCREEN 1: HOME -->
+    <main id="screen-home" class="screen screen-home">
+      <div class="home-top-actions">
+        <div class="star-badge star-badge-lg">
+          <span aria-hidden="true">⭐</span>
+          <span id="home-stars">0</span>
+          <span class="star-label">estrelinhas</span>
+        </div>
+        <button id="btn-settings-home" class="pill-btn pill-settings" type="button">
+          <span aria-hidden="true">⚙️</span>
+          <span>Pais</span>
+        </button>
+      </div>
+
+      <section class="home-hero">
+        <div class="home-avatar-wrap">
+          <div id="home-avatar" class="home-avatar"></div>
+          <button id="btn-home-photo-upload" class="avatar-upload-badge" type="button" title="Enviar foto da criança" aria-label="Enviar foto da criança">
+            <span aria-hidden="true">📷</span>
+          </button>
+        </div>
+        <div class="home-hero-text">
+          <h1 class="home-title">Olá, Laura!</h1>
+          <p class="home-subtitle">Vamos brincar com sílabas e formar palavras?</p>
+          <button id="btn-home-welcome" class="btn-cta btn-welcome" type="button">
+            <span aria-hidden="true">🔊</span>
+            <span>Ouvir Boas-Vindas</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="mode-grid" aria-label="Escolha como brincar">
+        <button class="mode-card mode-name" data-mode="name" type="button">
+          <div class="mode-icon-wrap" id="card-art-name"></div>
+          <div class="mode-card-title">Meu Nome</div>
+          <div class="mode-card-sub">Laura Tobias da Cunha</div>
+          <span class="mode-chip" id="badge-name">Escrever agora!</span>
+        </button>
+
+        <button class="mode-card mode-words" data-mode="words" type="button">
+          <div class="mode-icon-wrap" id="card-art-words"></div>
+          <div class="mode-card-title">Formar Palavras</div>
+          <div class="mode-card-sub">Junte sílabas com figuras!</div>
+          <span class="mode-chip" id="badge-words">0 / 26 palavras</span>
+        </button>
+
+        <button class="mode-card mode-syllables" data-mode="syllables" type="button">
+          <div class="mode-icon-wrap mode-syllable-art">
+            <span class="mini-tile">B</span>
+            <span class="mini-op">+</span>
+            <span class="mini-tile mini-vowel">A</span>
+            <span class="mini-op">=</span>
+            <span class="mini-tile mini-result">BA</span>
+          </div>
+          <div class="mode-card-title">Aprender Sílabas</div>
+          <div class="mode-card-sub">B com A faz BA!</div>
+          <span class="mode-chip" id="badge-syllables">0 / 60 sílabas</span>
+        </button>
+      </section>
+    </main>
+
+    <!-- SCREEN 2: FORMAR PALAVRAS -->
+    <main id="screen-words" class="screen screen-activity hidden">
+      <div class="activity-toolbar words-toolbar">
+        <button id="btn-open-levels" class="pill-btn pill-level" type="button" title="Escolher nível">
+          <span id="current-level-label">Nível 1 · Vogais</span>
+          <span aria-hidden="true">▾</span>
+        </button>
+
+        <div id="word-group-tabs" class="segmented-group group-tabs" role="tablist" aria-label="Sílabas do nível"></div>
+
+        <div class="toolbar-right">
+          <span id="word-progress" class="progress-pill">1 / 10</span>
+          <button id="btn-open-gallery" class="pill-btn pill-gallery" type="button">
+            <span aria-hidden="true">🖼️</span>
+            <span>Palavras</span>
+          </button>
+        </div>
+      </div>
+
+      <section class="stage-area stage-words">
+        <div class="stage-visual">
+          <div id="word-illustration" class="illustration-frame" role="img" aria-label="Figura da palavra"></div>
+        </div>
+
+        <div class="stage-content">
+          <div id="word-position-badge" class="position-badge pos-vogal">⭐ Começa com a vogal A</div>
+
+          <div id="word-prompt-banner" class="prompt-banner" aria-live="polite"></div>
+
+          <div id="word-syllables" class="syllables-row" aria-label="Sílabas da palavra"></div>
+
+          <div id="word-complete-bar" class="complete-bar hidden">
+            <button id="btn-word-listen" class="btn-cta btn-secondary" type="button">
+              <span aria-hidden="true">🔊</span>
+              <span>Ouvir Palavra</span>
+            </button>
+            <button id="btn-word-next" class="btn-cta btn-primary" type="button">
+              <span>Próxima Palavra</span>
+              <span aria-hidden="true">➜</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section id="word-keyboard" class="keyboard-area" aria-label="Teclado visual"></section>
+    </main>
+
+    <!-- SCREEN 3: MEU NOME -->
+    <main id="screen-name" class="screen screen-activity hidden">
+      <div class="activity-toolbar">
+        <div class="segmented-group" role="tablist" aria-label="Modo do nome">
+          <button id="btn-name-full" class="seg-btn active" type="button">Nome Completo (Laura Tobias da Cunha)</button>
+          <button id="btn-name-first" class="seg-btn" type="button">Primeiro Nome (Laura)</button>
+        </div>
+
+        <div class="toolbar-right">
+          <button id="btn-name-read-now" class="pill-btn pill-audio" type="button" title="Ouvir nome completo">
+            <span aria-hidden="true">🔊</span>
+            <span>Ler Meu Nome</span>
+          </button>
+          <button id="btn-name-restart" class="pill-btn pill-gallery" type="button">
+            <span aria-hidden="true">🔄</span>
+            <span>Recomeçar</span>
+          </button>
+        </div>
+      </div>
+
+      <section class="stage-area stage-name">
+        <div class="name-intro-row">
+          <div id="name-avatar" class="name-avatar"></div>
+          <button id="name-speech-bubble" class="speech-bubble" type="button" title="Clique para ouvir novamente">
+            <span class="bubble-speaker" aria-hidden="true">🔊</span>
+            <span id="name-speech-text">Seu nome é: Laura Tobias da Cunha. Vamos digitar?</span>
+          </button>
+        </div>
+
+        <div id="name-prompt-banner" class="prompt-banner" aria-live="polite"></div>
+
+        <div id="name-words-container" class="name-words-container" aria-label="Letras do nome da Laura"></div>
+
+        <div id="name-diploma" class="diploma-banner hidden">
+          <div class="diploma-title">⭐ Parabéns, Laura! Eu escrevi meu nome: ⭐</div>
+          <div id="diploma-name" class="diploma-name">LAURA TOBIAS DA CUNHA</div>
+          <div class="diploma-actions">
+            <button id="btn-name-listen-final" class="btn-cta btn-secondary" type="button">
+              <span aria-hidden="true">🔊</span>
+              <span>Ouvir Meu Nome</span>
+            </button>
+            <button id="btn-name-again" class="btn-cta btn-primary" type="button">
+              <span>Escrever de Novo</span>
+              <span aria-hidden="true">✨</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section id="name-keyboard" class="keyboard-area" aria-label="Teclado visual"></section>
+    </main>
+
+    <!-- SCREEN 4: APRENDER SÍLABAS -->
+    <main id="screen-syllables" class="screen screen-activity hidden">
+      <div class="syllable-nav">
+        <div id="consonant-bar" class="consonant-bar" aria-label="Famílias silábicas"></div>
+        <div id="family-syllables-row" class="family-syllables-row" aria-label="Sílabas da família"></div>
+      </div>
+
+      <section class="stage-area stage-syllables">
+        <div id="syllable-prompt-banner" class="prompt-banner" aria-live="polite"></div>
+
+        <div class="equation-card">
+          <div id="eq-letter-0" class="eq-tile eq-consonant">B</div>
+          <div class="eq-op">+</div>
+          <div id="eq-letter-1" class="eq-tile eq-vowel">A</div>
+          <div class="eq-op">=</div>
+          <div id="eq-result" class="eq-tile eq-result">BA</div>
+
+          <div id="eq-example" class="eq-example">
+            <span id="eq-example-emoji" class="eq-emoji">🍬</span>
+            <span id="eq-example-word" class="eq-word">Bala</span>
+          </div>
+        </div>
+
+        <div id="syllable-complete-bar" class="complete-bar hidden">
+          <button id="btn-syl-listen" class="btn-cta btn-secondary" type="button">
+            <span aria-hidden="true">🔊</span>
+            <span>Ouvir de Novo</span>
+          </button>
+          <button id="btn-syl-next" class="btn-cta btn-primary" type="button">
+            <span>Próxima Sílaba</span>
+            <span aria-hidden="true">➜</span>
+          </button>
+        </div>
+      </section>
+
+      <section id="syllable-keyboard" class="keyboard-area" aria-label="Teclado visual"></section>
+    </main>
+  </div>
+
+  <!-- MODAL: 22 LEVELS MAP -->
+  <div id="modal-levels" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="levels-title">
+    <div class="modal-card modal-levels-card">
+      <div class="modal-header">
+        <h2 id="levels-title">🗺️ Mapa dos 22 Níveis</h2>
+        <button class="modal-close" data-close="modal-levels" type="button" aria-label="Fechar">✕</button>
+      </div>
+      <div id="levels-grid" class="levels-grid"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: WORD GALLERY -->
+  <div id="modal-gallery" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gallery-title">
+    <div class="modal-card modal-gallery-card">
+      <div class="modal-header">
+        <h2 id="gallery-title">Escolha uma Palavra</h2>
+        <button class="modal-close" data-close="modal-gallery" type="button" aria-label="Fechar">✕</button>
+      </div>
+      <div id="gallery-grid" class="gallery-sections"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: PARENTS SETTINGS -->
+  <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="settings-title">⚙️ Área dos Pais</h2>
+        <button class="modal-close" data-close="modal-settings" type="button" aria-label="Fechar">✕</button>
+      </div>
+
+      <div class="settings-body">
+        <div id="section-avatar" class="settings-subpanel avatar-settings-panel">
+          <div class="setting-row">
+            <label>Foto / Avatar da Criança</label>
+            <div class="avatar-settings-row">
+              <div id="settings-avatar-preview" class="settings-avatar-preview"></div>
+              <div class="avatar-settings-actions">
+                <button id="btn-upload-photo" class="pill-btn pill-audio" type="button">📷 Enviar Foto</button>
+                <button id="btn-use-princess" class="pill-btn pill-home" type="button">👑 Usar Princesinha</button>
+              </div>
+            </div>
+            <p id="photo-status-hint" class="setting-hint">A foto fica salva apenas neste computador (nunca sai do navegador).</p>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <label>Tipo de Voz</label>
+          <div class="segmented-group voice-mode-group">
+            <button class="seg-btn voice-mode-btn active" data-voice-mode="elevenlabs" type="button">ElevenLabs (IA)</button>
+            <button class="seg-btn voice-mode-btn" data-voice-mode="recorded" type="button">Voz Offline</button>
+            <button class="seg-btn voice-mode-btn" data-voice-mode="browser" type="button">Navegador</button>
+          </div>
+          <p id="cache-status-hint" class="setting-hint">Cache em memória: 0 falas salvas nesta sessão (economiza créditos).</p>
+        </div>
+
+        <div id="section-elevenlabs" class="settings-subpanel">
+          <div class="setting-row">
+            <label for="select-el-voice">Voz da ElevenLabs</label>
+            <div class="voice-controls">
+              <select id="select-el-voice" class="select-input"></select>
+              <button id="btn-test-el-voice" class="pill-btn pill-audio" type="button">Testar 🔊</button>
+            </div>
+            <div class="voice-controls">
+              <button id="btn-load-el-voices" class="pill-btn pill-gallery" type="button">🔄 Carregar vozes da minha conta</button>
+            </div>
+            <p id="el-voices-hint" class="setting-hint">Escolha uma voz pronta ou carregue todas as vozes da sua conta ElevenLabs.</p>
+          </div>
+
+          <div class="setting-row">
+            <label for="input-el-api-key">Chave da API ElevenLabs</label>
+            <div class="api-key-controls">
+              <input id="input-el-api-key" type="password" class="select-input" placeholder="sk_..." autocomplete="off">
+              <button id="btn-toggle-el-key" class="pill-btn" type="button" title="Mostrar ou ocultar chave" aria-label="Mostrar ou ocultar chave">👁️</button>
+              <button id="btn-save-el-key" class="pill-btn pill-audio" type="button">Salvar</button>
+            </div>
+            <p id="el-key-hint" class="setting-hint">A chave precisa das permissões <strong>Text to Speech</strong> (e opcionalmente <strong>Voices: Read</strong> para listar sua conta).</p>
+          </div>
+        </div>
+
+        <div id="section-offline-voice" class="settings-subpanel hidden">
+          <div class="setting-row">
+            <label>Voz Offline Integrada (MP3)</label>
+            <div class="voice-controls">
+              <button id="btn-test-offline-voice" class="pill-btn pill-audio" type="button">Testar Voz Offline 🔊</button>
+            </div>
+            <p class="setting-hint">Usa os 2.377 áudios MP3 em português já salvos no projeto — funciona sem internet e sem gastar créditos.</p>
+          </div>
+        </div>
+
+        <div id="section-browser-voice" class="settings-subpanel hidden">
+          <div class="setting-row">
+            <label for="select-voice">Voz em Português (modo Navegador)</label>
+            <div class="voice-controls">
+              <select id="select-voice" class="select-input"></select>
+              <button id="btn-test-voice" class="pill-btn pill-audio" type="button">Testar 🔊</button>
+            </div>
+            <p id="voice-hint" class="setting-hint"></p>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <label>Velocidade da Fala</label>
+          <div class="segmented-group">
+            <button class="seg-btn rate-btn" data-rate="0.72" type="button">Devagar</button>
+            <button class="seg-btn rate-btn active" data-rate="0.88" type="button">Normal</button>
+            <button class="seg-btn rate-btn" data-rate="1.05" type="button">Rápida</button>
+          </div>
+        </div>
+
+        <div class="setting-row toggle-row">
+          <span>Voz guiada ativada</span>
+          <input id="toggle-speech" type="checkbox" class="toggle-input" checked>
+        </div>
+
+        <div class="setting-row toggle-row">
+          <span>Destacar tecla brilhando no teclado</span>
+          <input id="toggle-key-hint" type="checkbox" class="toggle-input" checked>
+        </div>
+
+        <div class="setting-row toggle-row">
+          <span>Mostrar letra clarinha na caixinha</span>
+          <input id="toggle-ghost" type="checkbox" class="toggle-input" checked>
+        </div>
+
+        <div class="setting-row toggle-row">
+          <span>Efeitos sonoros (chimes)</span>
+          <input id="toggle-sfx" type="checkbox" class="toggle-input" checked>
+        </div>
+
+        <div class="setting-row setting-danger">
+          <button id="btn-reset-progress" class="btn-reset" type="button">Zerar estrelinhas e progresso</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script defer src="js/curriculum-1.js"></script>
+  <script defer src="js/curriculum-2.js"></script>
+  <script defer src="js/curriculum-3.js"></script>
+  <script defer src="js/data.js"></script>
+  <script defer src="js/illustrations.js"></script>
+  <script defer src="js/audio-manifest.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
