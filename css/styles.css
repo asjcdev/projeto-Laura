@@ -1832,19 +1832,230 @@ button, select {
 }
 
 @media (max-width: 860px) {
+  html, body {
+    height: auto;
+    min-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .app-shell {
+    height: auto;
+    min-height: 100dvh;
+    padding: 10px 10px 24px;
+    gap: 10px;
+  }
+
+  .screen {
+    flex: 1 0 auto;
+  }
+
+  .screen-home {
+    justify-content: flex-start;
+    gap: 16px;
+    padding: 4px 2px 18px;
+  }
+
+  .home-top-actions {
+    position: static;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .home-hero {
+    flex-direction: column;
+    text-align: center;
+    gap: 10px;
+    padding-top: 18px;
+  }
+
+  .home-hero-text {
+    align-items: center;
+  }
+
   .mode-grid {
     grid-template-columns: 1fr;
     max-width: 420px;
   }
-  .home-top-actions {
-    position: static;
-    justify-content: flex-end;
+
+  .stage-area {
+    flex: 0 0 auto;
+    overflow: visible;
+    padding: 14px 12px;
+  }
+
+  .stage-words {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .words-toolbar,
+  .activity-toolbar {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .toolbar-right {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .segmented-group {
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 100%;
+  }
+
+  /* Meu Nome mobile */
+  .name-intro-row {
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 14px;
+  }
+
+  .speech-bubble {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+    padding: 10px 14px;
+    font-size: 0.96rem;
+    line-height: 1.35;
+  }
+
+  .name-words-container {
+    gap: 10px;
+  }
+
+  .name-word-group {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 6px 7px;
+  }
+
+  .name-syllable-group .letter-slot {
+    width: 32px;
+    height: 42px;
+    font-size: 1.2rem;
+  }
+
+  /* Formar Palavras mobile */
+  .illustration-frame {
+    width: 152px;
+    height: 128px;
+  }
+
+  .prompt-banner {
+    border-radius: 18px;
+    padding: 8px 12px;
+    font-size: 0.95rem;
+    line-height: 1.35;
+  }
+
+  .syllables-row {
+    gap: 8px;
+  }
+
+  .letter-slot {
+    width: 46px;
+    height: 54px;
+    font-size: 1.75rem;
+  }
+
+  .syllables-row.is-long .letter-slot {
+    width: 34px;
+    height: 42px;
+    font-size: 1.25rem;
+  }
+
+  /* Aprender Sílabas mobile */
+  .equation-card {
+    gap: 8px;
+  }
+
+  .eq-tile {
+    width: 58px;
+    height: 64px;
+    font-size: 1.9rem;
+    border-radius: 16px;
+  }
+
+  .eq-tile.eq-result {
+    min-width: 78px;
+    padding: 0 12px;
+  }
+
+  .eq-example {
+    margin-left: 0;
+    width: 100%;
+    flex-direction: row;
+    justify-content: center;
+    gap: 10px;
+    padding: 8px 14px;
+  }
+
+  /* Visual keyboard fits cleanly on 360px-430px phones */
+  .keyboard-area {
+    width: 100%;
+    padding: 8px 5px 10px;
+    gap: 6px;
+    border-radius: 16px;
+  }
+
+  .kb-row {
+    gap: 3px;
+  }
+
+  .kb-key {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 44px;
+    width: auto;
+    height: 44px;
+    font-size: 1.05rem;
+    border-radius: 9px;
+    border-bottom-width: 4px;
+    touch-action: manipulation;
   }
 }
 
-@media (max-width: 640px) {
-  .stage-words {
-    flex-direction: column;
-    gap: 8px;
+@media (max-width: 600px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .topbar-title {
+    order: 3;
+    width: 100%;
+    text-align: center;
+    font-size: 1.15rem;
+  }
+
+  .pill-btn {
+    padding: 6px 11px;
+    font-size: 0.85rem;
+  }
+
+  .seg-btn {
+    padding: 6px 10px;
+    font-size: 0.82rem;
+  }
+
+  .modal-backdrop {
+    padding: 10px;
+  }
+
+  .modal-card {
+    max-height: 92dvh;
+  }
+
+  .audio-status-pill {
+    bottom: 10px;
+    right: 10px;
+    font-size: 0.82rem;
+    padding: 6px 11px;
   }
 }

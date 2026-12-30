@@ -344,6 +344,7 @@
 
     const isHome = name === 'home';
     dom.topbar.classList.toggle('hidden', isHome);
+    if (typeof window.scrollTo === 'function') window.scrollTo(0, 0);
 
     if (name === 'words') {
       dom.topbarTitle.textContent = 'Formar Palavras';
