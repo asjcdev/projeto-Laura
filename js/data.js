@@ -120,66 +120,238 @@
 
   const compiled = compileLevels(global.LauraCurriculumLevels || []);
 
-  const NAME_MODES = {
-    full: {
-      id: 'full',
-      label: 'Nome Completo',
-      display: 'LAURA TOBIAS DA CUNHA',
-      introSpeech: 'Seu nome é: Laura Tobias da Cunha. Vamos digitar?',
-      celebrationSpeech: 'Parabéns, Laura! Você escreveu todo o seu nome: Laura Tobias da Cunha!',
-      words: [
-        {
-          word: 'LAURA',
-          ttsWord: 'Laura',
-          syllables: [
-            { text: 'LAU', letters: ['L', 'A', 'U'], inputLetters: ['L', 'A', 'U'], ttsSyllable: 'lau' },
-            { text: 'RA', letters: ['R', 'A'], inputLetters: ['R', 'A'], ttsSyllable: 'rá' }
-          ]
-        },
-        {
-          word: 'TOBIAS',
-          ttsWord: 'Tobias',
-          syllables: [
-            { text: 'TO', letters: ['T', 'O'], inputLetters: ['T', 'O'], ttsSyllable: 'tô', vowelTts: 'ô' },
-            { text: 'BI', letters: ['B', 'I'], inputLetters: ['B', 'I'], ttsSyllable: 'bí' },
-            { text: 'AS', letters: ['A', 'S'], inputLetters: ['A', 'S'], ttsSyllable: 'as' }
-          ]
-        },
-        {
-          word: 'DA',
-          ttsWord: 'da',
-          syllables: [
-            { text: 'DA', letters: ['D', 'A'], inputLetters: ['D', 'A'], ttsSyllable: 'dá' }
-          ]
-        },
-        {
-          word: 'CUNHA',
-          ttsWord: 'Cunha',
-          syllables: [
-            { text: 'CU', letters: ['C', 'U'], inputLetters: ['C', 'U'], ttsSyllable: 'cú' },
-            { text: 'NHA', letters: ['N', 'H', 'A'], inputLetters: ['N', 'H', 'A'], ttsSyllable: 'nhá' }
-          ]
-        }
-      ]
-    },
-    first: {
-      id: 'first',
-      label: 'Primeiro Nome',
-      display: 'LAURA',
-      introSpeech: 'Seu nome é: Laura. Vamos digitar?',
-      celebrationSpeech: 'Parabéns, Laura! Você escreveu o seu nome: Laura!',
-      words: [
-        {
-          word: 'LAURA',
-          ttsWord: 'Laura',
-          syllables: [
-            { text: 'LAU', letters: ['L', 'A', 'U'], inputLetters: ['L', 'A', 'U'], ttsSyllable: 'lau' },
-            { text: 'RA', letters: ['R', 'A'], inputLetters: ['R', 'A'], ttsSyllable: 'rá' }
-          ]
-        }
-      ]
-    }
+  const DEFAULT_CHILD_NAME = 'Laura Tobias da Cunha';
+  const LOWER_PREPOSITIONS = new Set(['da', 'de', 'do', 'das', 'dos', 'e']);
+
+  const KNOWN_NAME_SYLLABLES = {
+    LAURA: ['LAU', 'RA'],
+    TOBIAS: ['TO', 'BI', 'AS'],
+    CUNHA: ['CU', 'NHA'],
+    MIGUEL: ['MI', 'GUEL'],
+    GABRIEL: ['GA', 'BRI', 'EL'],
+    JOÃO: ['JO', 'ÃO'],
+    GUILHERME: ['GUI', 'LHER', 'ME'],
+    THIAGO: ['THI', 'A', 'GO'],
+    TIAGO: ['TI', 'A', 'GO'],
+    ARTHUR: ['AR', 'THUR'],
+    DAVI: ['DA', 'VI'],
+    SOFIA: ['SO', 'FI', 'A'],
+    SOPHIA: ['SO', 'PHI', 'A'],
+    MARIA: ['MA', 'RI', 'A'],
+    CLARA: ['CLA', 'RA'],
+    LUCAS: ['LU', 'CAS'],
+    PEDRO: ['PE', 'DRO'],
+    HENRIQUE: ['HEN', 'RI', 'QUE'],
+    ANDRÉ: ['AN', 'DRÉ'],
+    ALICE: ['A', 'LI', 'CE'],
+    HELENA: ['HE', 'LE', 'NA'],
+    CECÍLIA: ['CE', 'CÍ', 'LI', 'A'],
+    MANUELA: ['MA', 'NU', 'E', 'LA'],
+    JULIA: ['JÚ', 'LI', 'A'],
+    JÚLIA: ['JÚ', 'LI', 'A'],
+    SILVA: ['SIL', 'VA'],
+    SOUZA: ['SOU', 'ZA'],
+    SOUSA: ['SOU', 'SA'],
+    SANTOS: ['SAN', 'TOS'],
+    OLIVEIRA: ['O', 'LI', 'VEI', 'RA'],
+    PEREIRA: ['PE', 'REI', 'RA'],
+    COSTA: ['COS', 'TA'],
+    FERREIRA: ['FER', 'REI', 'RA'],
+    ALMEIDA: ['AL', 'MEI', 'DA']
   };
+
+  const INSEPARABLE_PAIRS = new Set([
+    'CH', 'LH', 'NH', 'QU', 'GU', 'TH', 'PH',
+    'BR', 'CR', 'DR', 'FR', 'GR', 'PR', 'TR', 'VR',
+    'BL', 'CL', 'FL', 'GL', 'PL', 'TL'
+  ]);
+
+  const DIPHTHONGS = new Set([
+    'AI', 'EI', 'OI', 'UI', 'AU', 'EU', 'OU', 'IU',
+    'AE', 'AO', 'OE', 'IA', 'IE', 'IO', 'UA', 'UE', 'UO'
+  ]);
+
+  function isVowelChar(ch) {
+    return 'AEIOUY'.includes(stripAccentKeepCedilla(ch));
+  }
+
+  function formatDisplayName(raw) {
+    const cleaned = String(raw || '')
+      .replace(/[^A-Za-zÇçÁÀÂÃÉÊÍÓÔÕÚáàâãéêíóôõú\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!cleaned) return null;
+
+    const wordsRaw = cleaned.split(' ').map((part, idx) => {
+      const lower = part.toLowerCase();
+      if (idx > 0 && LOWER_PREPOSITIONS.has(lower)) {
+        return lower;
+      }
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    });
+
+    return {
+      fullName: wordsRaw.join(' '),
+      firstName: wordsRaw[0],
+      wordsRaw
+    };
+  }
+
+  function syllabifyPortugueseWord(rawWord) {
+    const upper = String(rawWord || '')
+      .toUpperCase()
+      .replace(/[^A-ZÇÁÀÂÃÉÊÍÓÔÕÚ]/g, '');
+    if (!upper) return [];
+    if (KNOWN_NAME_SYLLABLES[upper]) return KNOWN_NAME_SYLLABLES[upper].slice();
+    if (upper.length <= 2) return [upper];
+
+    // Check if there are any vowels; if not, keep as one chunk
+    if (!upper.split('').some(isVowelChar)) return [upper];
+
+    const syllables = [];
+    let current = '';
+    let i = 0;
+
+    while (i < upper.length) {
+      const ch = upper[i];
+      const next = upper[i + 1] || '';
+      const next2 = upper[i + 2] || '';
+      current += ch;
+
+      if (isVowelChar(ch)) {
+        // Keep genuine falling diphthongs (AI, EI, OI, UI, AU, EU, OU, ÃE, ÃO, ÕE) together
+        const pairNorm = stripAccentKeepCedilla(ch) + stripAccentKeepCedilla(next);
+        const keepDiphthong =
+          next &&
+          isVowelChar(next) &&
+          ['AI', 'EI', 'OI', 'UI', 'AU', 'EU', 'OU', 'AE', 'AO', 'OE'].includes(pairNorm) &&
+          !(next === 'Í' || next === 'Ú') &&
+          !(next2 && isVowelChar(next2) && ['AI', 'EI', 'OI', 'UI', 'AU', 'EU', 'OU'].includes(pairNorm));
+
+        if (keepDiphthong) {
+          current += next;
+          i += 1;
+        } else if (next === 'Ã' || next === 'Õ') {
+          // Wait for next char to attach with nasal vowel if needed
+        } else if (next && isVowelChar(next)) {
+          // Hiatus (e.g. IA, IO, EA, OA, UA) -> split cleanly
+          const isQuGu =
+            stripAccentKeepCedilla(ch) === 'U' &&
+            current.length >= 2 &&
+            ['Q', 'G'].includes(current[current.length - 2]);
+          if (!isQuGu) {
+            syllables.push(current);
+            current = '';
+            i += 1;
+            continue;
+          }
+        }
+
+        // Look ahead at consonants after vowel nucleus
+        const cStart = i + 1;
+        let cEnd = cStart;
+        while (cEnd < upper.length && !isVowelChar(upper[cEnd])) {
+          cEnd += 1;
+        }
+        const consCount = cEnd - cStart;
+
+        if (cEnd === upper.length) {
+          // Trailing consonants attach to current syllable
+          current += upper.slice(cStart);
+          syllables.push(current);
+          current = '';
+          break;
+        }
+
+        if (consCount === 1) {
+          // Single consonant starts next syllable
+          syllables.push(current);
+          current = '';
+        } else if (consCount === 2) {
+          const pair = upper.slice(cStart, cEnd);
+          if (INSEPARABLE_PAIRS.has(pair)) {
+            syllables.push(current);
+            current = '';
+          } else {
+            // Split between consonants (e.g. SIL-VA, SAN-TOS, FER-REIRA)
+            current += upper[cStart];
+            syllables.push(current);
+            current = '';
+            i = cStart;
+          }
+        } else if (consCount >= 3) {
+          const lastTwo = upper.slice(cEnd - 2, cEnd);
+          const splitAt = INSEPARABLE_PAIRS.has(lastTwo) ? cEnd - 2 : cEnd - 1;
+          current += upper.slice(cStart, splitAt);
+          syllables.push(current);
+          current = '';
+          i = splitAt - 1;
+        }
+      }
+
+      i += 1;
+    }
+
+    if (current) {
+      if (syllables.length && !current.split('').some(isVowelChar)) {
+        syllables[syllables.length - 1] += current;
+      } else {
+        syllables.push(current);
+      }
+    }
+
+    return syllables.length ? syllables : [upper];
+  }
+
+  function buildWordEntry(rawWord) {
+    const upper = rawWord.toUpperCase();
+    const sylTexts = syllabifyPortugueseWord(upper);
+    return {
+      word: upper,
+      ttsWord: rawWord,
+      syllables: sylTexts.map((txt) => {
+        const letters = txt.split('');
+        return {
+          text: txt,
+          letters,
+          inputLetters: letters.map(stripAccentKeepCedilla),
+          ttsSyllable: txt.toLowerCase()
+        };
+      })
+    };
+  }
+
+  function buildNameModes(rawFullName) {
+    const parsed = formatDisplayName(rawFullName) || formatDisplayName(DEFAULT_CHILD_NAME);
+    const allWords = parsed.wordsRaw.map(buildWordEntry);
+    const firstWordEntry = allWords[0];
+    const upperFull = parsed.fullName.toUpperCase();
+    const upperFirst = parsed.firstName.toUpperCase();
+
+    return {
+      fullName: parsed.fullName,
+      firstName: parsed.firstName,
+      hasMultipleWords: parsed.wordsRaw.length > 1,
+      full: {
+        id: 'full',
+        label: 'Nome Completo',
+        display: upperFull,
+        introSpeech: `Seu nome é: ${parsed.fullName}. Vamos digitar?`,
+        celebrationSpeech: `Parabéns, ${parsed.firstName}! Você escreveu todo o seu nome: ${parsed.fullName}!`,
+        words: allWords
+      },
+      first: {
+        id: 'first',
+        label: 'Primeiro Nome',
+        display: upperFirst,
+        introSpeech: `Seu nome é: ${parsed.firstName}. Vamos digitar?`,
+        celebrationSpeech: `Parabéns, ${parsed.firstName}! Você escreveu o seu nome: ${parsed.firstName}!`,
+        words: [firstWordEntry]
+      }
+    };
+  }
+
+  const NAME_MODES = buildNameModes(DEFAULT_CHILD_NAME);
 
   const SYLLABLE_FAMILIES = [
     {
@@ -317,9 +489,13 @@
   ];
 
   global.LauraData = {
+    DEFAULT_CHILD_NAME,
     LETTER_SPEECH,
     KEYBOARD_ROWS,
     stripAccentKeepCedilla,
+    formatDisplayName,
+    syllabifyPortugueseWord,
+    buildNameModes,
     LEVELS: compiled.levels,
     WORDS: compiled.flatWords,
     NAME_MODES,

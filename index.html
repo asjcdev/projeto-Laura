@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Mundo das Sílabas da Laura</title>
+  <title>Mundo das Sílabas</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=2">
 </head>
 <body>
   <div id="confetti-layer" aria-hidden="true"></div>
@@ -66,7 +66,7 @@
           </button>
         </div>
         <div class="home-hero-text">
-          <h1 class="home-title">Olá, Laura!</h1>
+          <h1 id="home-title" class="home-title">Olá, Laura!</h1>
           <p class="home-subtitle">Vamos brincar com sílabas e formar palavras?</p>
           <button id="btn-home-welcome" class="btn-cta btn-welcome" type="button">
             <span aria-hidden="true">🔊</span>
@@ -79,7 +79,7 @@
         <button class="mode-card mode-name" data-mode="name" type="button">
           <div class="mode-icon-wrap" id="card-art-name"></div>
           <div class="mode-card-title">Meu Nome</div>
-          <div class="mode-card-sub">Laura Tobias da Cunha</div>
+          <div id="card-name-sub" class="mode-card-sub">Laura Tobias da Cunha</div>
           <span class="mode-chip" id="badge-name">Escrever agora!</span>
         </button>
 
@@ -186,7 +186,7 @@
         <div id="name-words-container" class="name-words-container" aria-label="Letras do nome da Laura"></div>
 
         <div id="name-diploma" class="diploma-banner hidden">
-          <div class="diploma-title">⭐ Parabéns, Laura! Eu escrevi meu nome: ⭐</div>
+          <div id="diploma-title" class="diploma-title">⭐ Parabéns, Laura! Eu escrevi meu nome: ⭐</div>
           <div id="diploma-name" class="diploma-name">LAURA TOBIAS DA CUNHA</div>
           <div class="diploma-actions">
             <button id="btn-name-listen-final" class="btn-cta btn-secondary" type="button">
@@ -243,6 +243,28 @@
     </main>
   </div>
 
+  <!-- MODAL: ONBOARDING (QUAL É O SEU NOME?) -->
+  <div id="modal-onboarding" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
+    <div class="modal-card modal-onboarding-card">
+      <div class="onboarding-body">
+        <div id="onboarding-avatar" class="onboarding-avatar"></div>
+        <h2 id="onboarding-title" class="onboarding-title">🌟 Olá! Qual é o seu nome?</h2>
+        <p class="onboarding-sub">Digite o nome da criança para personalizar o jogo e a atividade <strong>"Meu Nome"</strong>:</p>
+        <form id="form-onboarding" class="onboarding-form">
+          <input id="input-onboarding-name" type="text" class="onboarding-input" maxlength="60" placeholder="Ex.: Sofia Silva ou Laura Tobias da Cunha" autocomplete="off" required>
+          <button class="btn-cta btn-primary onboarding-submit" type="submit">
+            <span>Começar a Brincar!</span>
+            <span aria-hidden="true">➜</span>
+          </button>
+        </form>
+        <button id="btn-onboarding-laura" class="pill-btn pill-home onboarding-preset" type="button">
+          👑 Usar "Laura Tobias da Cunha"
+        </button>
+        <p class="setting-hint">Você pode trocar o nome e colocar uma foto depois em <strong>⚙️ Pais</strong>.</p>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: 22 LEVELS MAP -->
   <div id="modal-levels" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="levels-title">
     <div class="modal-card modal-levels-card">
@@ -275,6 +297,14 @@
 
       <div class="settings-body">
         <div id="section-avatar" class="settings-subpanel avatar-settings-panel">
+          <div class="setting-row">
+            <label for="input-child-name">Nome da Criança</label>
+            <div class="voice-controls">
+              <input id="input-child-name" type="text" class="select-input" maxlength="60" placeholder="Ex.: Sofia Silva" autocomplete="off">
+              <button id="btn-save-child-name" class="pill-btn pill-audio" type="button">Salvar Nome</button>
+            </div>
+            <p id="name-setting-hint" class="setting-hint">Usado na saudação, nos parabéns e na atividade "Meu Nome".</p>
+          </div>
           <div class="setting-row">
             <label>Foto / Avatar da Criança</label>
             <div class="avatar-settings-row">
@@ -382,10 +412,10 @@
   <script defer src="js/curriculum-1.js"></script>
   <script defer src="js/curriculum-2.js"></script>
   <script defer src="js/curriculum-3.js"></script>
-  <script defer src="js/data.js"></script>
+  <script defer src="js/data.js?v=2"></script>
   <script defer src="js/illustrations.js"></script>
   <script defer src="js/audio-manifest.js"></script>
-  <script defer src="js/audio.js"></script>
-  <script defer src="js/app.js"></script>
+  <script defer src="js/audio.js?v=2"></script>
+  <script defer src="js/app.js?v=2"></script>
 </body>
 </html>

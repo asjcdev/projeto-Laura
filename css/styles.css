@@ -339,6 +339,13 @@ button, select {
   align-items: center;
   justify-content: center;
   overflow: visible;
+  width: 76px;
+  height: 76px;
+}
+
+.name-avatar .child-photo-frame {
+  width: 72px;
+  height: 72px;
 }
 
 .name-avatar .child-photo-frame::before {
@@ -357,16 +364,22 @@ button, select {
   align-items: center;
   gap: 14px;
   flex-wrap: wrap;
+  padding-top: 12px;
 }
 
 .settings-avatar-preview {
-  width: 82px;
+  width: 76px;
   height: 76px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: visible;
+}
+
+.settings-avatar-preview .child-photo-frame {
+  width: 72px;
+  height: 72px;
 }
 
 .settings-avatar-preview .child-photo-frame::before {
@@ -1327,6 +1340,84 @@ button, select {
   height: clamp(44px, 6.2vh, 58px);
   font-size: clamp(1.3rem, 2.2vw, 1.95rem);
   border-radius: 12px;
+}
+
+/* ==================== ONBOARDING MODAL ==================== */
+.modal-onboarding-card {
+  max-width: 480px;
+}
+
+.onboarding-body {
+  padding: 24px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  background: linear-gradient(180deg, #FFF9F0 0%, #FFFFFF 100%);
+}
+
+.onboarding-avatar {
+  width: 118px;
+  height: 98px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 8px 16px rgba(255, 107, 139, 0.22));
+}
+
+.onboarding-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 3vw, 1.85rem);
+  color: var(--pink-dark);
+}
+
+.onboarding-sub {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text-soft);
+  max-width: 380px;
+}
+
+.onboarding-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.onboarding-input {
+  width: 100%;
+  padding: 13px 16px;
+  border-radius: 16px;
+  border: 3px solid #D9DCE6;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  text-align: center;
+  color: var(--text);
+  background: #FFFFFF;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.onboarding-input:focus {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 4px rgba(123, 97, 255, 0.22);
+}
+
+.onboarding-submit {
+  width: 100%;
+  font-size: 1.12rem;
+  padding: 12px 20px;
+}
+
+.onboarding-preset {
+  font-size: 0.9rem;
+  padding: 7px 14px;
 }
 
 /* ==================== 22 LEVELS MODAL ==================== */
