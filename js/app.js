@@ -1,7 +1,10 @@
 (function (global) {
   'use strict';
 
-  const STORAGE_KEY = 'mundo_silabas_laura_v1';
+  const LEGACY_STORAGE_KEY = 'mundo_silabas_laura_v1';
+  const DEVICE_SETTINGS_KEY = 'mundo_silabas_device_settings_v2';
+  const PROFILES_KEY = 'mundo_silabas_profiles_v2';
+  const SESSION_USER_KEY = 'mundo_silabas_session_user';
 
   const DEFAULT_SETTINGS = {
     voiceMode: 'elevenlabs',
@@ -19,6 +22,19 @@
     sfxEnabled: true
   };
 
+  const DEVICE_SETTING_KEYS = [
+    'voiceMode',
+    'elevenLabsDefaultApplied',
+    'elevenLabsVoiceId',
+    'elevenLabsApiKey',
+    'voiceURI',
+    'rate',
+    'speechEnabled',
+    'showKeyHint',
+    'showGhostLetter',
+    'sfxEnabled'
+  ];
+
   const DEFAULT_PROGRESS = {
     completedWords: {},
     completedSyllables: {},
@@ -28,6 +44,7 @@
 
   const state = {
     screen: 'home', // 'home' | 'words' | 'name' | 'syllables'
+    ipHash: 'local',
     transitioning: false,
     runId: 0,
     lastHintAt: 0,
@@ -147,7 +164,7 @@
     dom.onboardingAvatar = $('onboarding-avatar');
     dom.formOnboarding = $('form-onboarding');
     dom.inputOnboardingName = $('input-onboarding-name');
-    dom.btnOnboardingLaura = $('btn-onboarding-laura');
+    dom.btnSwitchUser = $('btn-switch-user');
     dom.toggleSpeech = $('toggle-speech');
     dom.toggleKeyHint = $('toggle-key-hint');
     dom.toggleGhost = $('toggle-ghost');
@@ -155,45 +172,241 @@
     dom.confettiLayer = $('confetti-layer');
   }
 
-  function loadStorage() {
+  function cloneDefaultProgress() {
+    return {
+      completedWords: {},
+      completedSyllables: {},
+      nameCompletedCount: 0,
+      stars: 0
+    };
+  }
+
+  function normalizeProfileName(raw) {
+    const formatted = global.LauraData.formatDisplayName(raw);
+    const base = formatted ? formatted.fullName : String(raw || '');
+    return base
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function getProfileKey(fullName) {
+    return `${state.ipHash || 'local'}::${normalizeProfileName(fullName)}`;
+  }
+
+  function loadAllProfiles() {
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
+      const raw = window.localStorage.getItem(PROFILES_KEY);
+      if (!raw) return {};
       const parsed = JSON.parse(raw);
-      if (parsed.settings) {
-        state.settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
-        // Migração única: ativa ElevenLabs como padrão mantendo as estrelinhas e progresso
-        if (!parsed.settings.elevenLabsDefaultApplied) {
-          state.settings.voiceMode = 'elevenlabs';
-          state.settings.elevenLabsDefaultApplied = true;
-          saveStorage();
-        }
-        // Usuários antigos que já usavam o projeto antes do onboarding mantêm o nome padrão Laura
-        if (typeof parsed.settings.onboardingCompleted === 'undefined') {
-          state.settings.childFullName =
-            state.settings.childFullName || global.LauraData.DEFAULT_CHILD_NAME;
-          state.settings.onboardingCompleted = true;
-          saveStorage();
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveAllProfiles(profiles) {
+    try {
+      window.localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
+    } catch (_) {}
+  }
+
+  function saveDeviceSettings() {
+    try {
+      const deviceOnly = {};
+      DEVICE_SETTING_KEYS.forEach((key) => {
+        deviceOnly[key] = state.settings[key];
+      });
+      window.localStorage.setItem(DEVICE_SETTINGS_KEY, JSON.stringify(deviceOnly));
+    } catch (_) {}
+  }
+
+  function saveActiveProfile() {
+    const activeName = state.settings.childFullName;
+    if (!activeName) return;
+    const normalized = normalizeProfileName(activeName);
+    if (!normalized) return;
+    const profiles = loadAllProfiles();
+    profiles[getProfileKey(activeName)] = {
+      fullName: activeName,
+      progress: {
+        completedWords: { ...(state.progress.completedWords || {}) },
+        completedSyllables: { ...(state.progress.completedSyllables || {}) },
+        nameCompletedCount: Number(state.progress.nameCompletedCount) || 0,
+        stars: Number(state.progress.stars) || 0
+      },
+      childPhotoDataUrl: state.settings.childPhotoDataUrl || '',
+      updatedAt: Date.now()
+    };
+    saveAllProfiles(profiles);
+  }
+
+  async function resolveClientIpHash() {
+    const proto = window.location && window.location.protocol;
+    if (proto !== 'http:' && proto !== 'https:') {
+      state.ipHash = 'local';
+      return state.ipHash;
+    }
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 1500) : null;
+    try {
+      const res = await fetch('/api/whoami', {
+        method: 'GET',
+        cache: 'no-store',
+        signal: controller ? controller.signal : undefined
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && typeof data.ipHash === 'string' && data.ipHash.trim()) {
+          state.ipHash = data.ipHash.trim();
+          return state.ipHash;
         }
       }
-      if (parsed.progress) {
-        state.progress = {
-          completedWords: parsed.progress.completedWords || {},
-          completedSyllables: parsed.progress.completedSyllables || {},
-          nameCompletedCount: Number(parsed.progress.nameCompletedCount) || 0,
-          stars: Number(parsed.progress.stars) || 0
-        };
+    } catch (_) {
+      // Sem endpoint /api/whoami (ex.: servidor estático simples) -> usa 'local'
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    state.ipHash = 'local';
+    return state.ipHash;
+  }
+
+  function getSessionUserName() {
+    try {
+      return window.sessionStorage.getItem(SESSION_USER_KEY) || '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function setSessionUserName(name) {
+    try {
+      if (name) {
+        window.sessionStorage.setItem(SESSION_USER_KEY, name);
+      } else {
+        window.sessionStorage.removeItem(SESSION_USER_KEY);
+      }
+    } catch (_) {}
+  }
+
+  function loadStorage() {
+    // Sessão sempre começa limpa até que o usuário entre na sessão atual
+    state.settings = { ...DEFAULT_SETTINGS };
+    state.progress = cloneDefaultProgress();
+
+    try {
+      const rawDevice = window.localStorage.getItem(DEVICE_SETTINGS_KEY);
+      if (rawDevice) {
+        const parsed = JSON.parse(rawDevice);
+        if (parsed && typeof parsed === 'object') {
+          DEVICE_SETTING_KEYS.forEach((key) => {
+            if (typeof parsed[key] !== 'undefined') {
+              state.settings[key] = parsed[key];
+            }
+          });
+          if (!parsed.elevenLabsDefaultApplied) {
+            state.settings.voiceMode = 'elevenlabs';
+            state.settings.elevenLabsDefaultApplied = true;
+            saveDeviceSettings();
+          }
+        }
+        return;
+      }
+
+      // Migração de configurações do dispositivo apenas (NUNCA faz auto-login como Laura)
+      const rawLegacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (!rawLegacy) return;
+      const legacy = JSON.parse(rawLegacy);
+      if (legacy && legacy.settings) {
+        DEVICE_SETTING_KEYS.forEach((key) => {
+          if (typeof legacy.settings[key] !== 'undefined') {
+            state.settings[key] = legacy.settings[key];
+          }
+        });
+        state.settings.voiceMode = 'elevenlabs';
+        state.settings.elevenLabsDefaultApplied = true;
+        saveDeviceSettings();
       }
     } catch (_) {}
   }
 
   function saveStorage() {
-    try {
-      window.localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ settings: state.settings, progress: state.progress })
-      );
-    } catch (_) {}
+    saveDeviceSettings();
+    saveActiveProfile();
+  }
+
+  function loginAsUser(rawName, opts = {}) {
+    const parsed = global.LauraData.formatDisplayName(rawName);
+    if (!parsed) return null;
+
+    const profiles = loadAllProfiles();
+    const key = getProfileKey(parsed.fullName);
+    const existing = profiles[key];
+    const isReturning = Boolean(existing);
+
+    const activeName = isReturning && existing.fullName ? existing.fullName : parsed.fullName;
+    const savedProgress = isReturning && existing.progress ? existing.progress : null;
+
+    state.settings.childFullName = activeName;
+    state.settings.onboardingCompleted = true;
+    state.settings.childPhotoDataUrl = isReturning ? existing.childPhotoDataUrl || '' : '';
+    state.progress = savedProgress
+      ? {
+          completedWords: { ...(savedProgress.completedWords || {}) },
+          completedSyllables: { ...(savedProgress.completedSyllables || {}) },
+          nameCompletedCount: Number(savedProgress.nameCompletedCount) || 0,
+          stars: Number(savedProgress.stars) || 0
+        }
+      : cloneDefaultProgress();
+
+    setSessionUserName(activeName);
+    saveActiveProfile();
+    applyChildProfileUI();
+    updateStarsAndBadges();
+    dom.modalOnboarding.classList.add('hidden');
+
+    if (state.screen === 'name') {
+      startNameMode(state.nameMode.variant, false);
+    } else if (state.screen !== 'home') {
+      refreshCurrentScreenVisuals();
+    }
+
+    const profile = getChildProfile();
+    if (opts.speakGreeting) {
+      global.LauraAudio.playSyllableComplete();
+      const greeting = isReturning
+        ? `Olá, ${profile.firstName}! Que bom te ver de novo!`
+        : `Olá, ${profile.firstName}! Vamos brincar com sílabas e formar palavras?`;
+      global.LauraAudio.falarTexto(greeting);
+    }
+
+    return { ok: true, isReturning, profile };
+  }
+
+  function logoutToOnboarding() {
+    global.LauraAudio.playClick();
+    global.LauraAudio.cancel();
+    state.runId += 1;
+    state.transitioning = false;
+    closeAllModals();
+
+    setSessionUserName('');
+    state.settings.childFullName = '';
+    state.settings.onboardingCompleted = false;
+    state.settings.childPhotoDataUrl = '';
+    state.progress = cloneDefaultProgress();
+
+    showScreen('home');
+    applyChildProfileUI();
+    updateStarsAndBadges();
+
+    if (dom.inputOnboardingName) dom.inputOnboardingName.value = '';
+    dom.modalOnboarding.classList.remove('hidden');
+    setTimeout(() => {
+      if (dom.inputOnboardingName) dom.inputOnboardingName.focus();
+    }, 120);
   }
 
   function applySettingsToAudio() {
@@ -599,6 +812,7 @@
       return;
     }
 
+    const firstName = getChildProfile().firstName;
     const items = [];
     for (let i = 0; i < wordObj.syllables.length; i++) {
       items.push({ text: `${wordObj.syllables[i].ttsSyllable}!` });
@@ -606,7 +820,12 @@
     }
     items.push({ text: `${wordObj.ttsWord}!` });
     items.push({ pause: 180 });
-    items.push({ text: 'Parabéns, Laura!' });
+    items.push({
+      text:
+        firstName.toLowerCase() === 'laura'
+          ? 'Parabéns, Laura!'
+          : `Parabéns, ${firstName}!`
+    });
 
     await Audio.speakSequence(items, { triggerEl });
   }
@@ -729,6 +948,26 @@
   }
 
   function applyChildProfileUI() {
+    const hasUser = Boolean(state.settings.childFullName);
+    if (!hasUser) {
+      document.title = 'Mundo das Sílabas';
+      if (dom.homeTitle) dom.homeTitle.textContent = 'Olá!';
+      if (dom.cardNameSub) dom.cardNameSub.textContent = 'Escreva seu nome!';
+      if (dom.btnNameFull) dom.btnNameFull.textContent = 'Nome Completo';
+      if (dom.btnNameFirst) {
+        dom.btnNameFirst.textContent = 'Primeiro Nome';
+        dom.btnNameFirst.classList.add('hidden');
+      }
+      if (dom.diplomaTitle) {
+        dom.diplomaTitle.textContent = '⭐ Parabéns! Eu escrevi meu nome: ⭐';
+      }
+      if (dom.inputChildName) {
+        dom.inputChildName.value = '';
+      }
+      renderChildAvatars();
+      return;
+    }
+
     const profile = getChildProfile();
     document.title = `Mundo das Sílabas — ${profile.firstName}`;
     if (dom.homeTitle) dom.homeTitle.textContent = `Olá, ${profile.firstName}!`;
@@ -1564,11 +1803,19 @@
     updateVoicePanelsVisibility();
     updateCacheStatusHint();
     if (dom.nameSettingHint) {
-      setHintMessage(
-        dom.nameSettingHint,
-        'Usado na saudação, nos parabéns e na atividade "Meu Nome".',
-        ''
-      );
+      if (state.settings.childFullName) {
+        setHintMessage(
+          dom.nameSettingHint,
+          `✅ Perfil de ${state.settings.childFullName} ativo (IP: ${state.ipHash}).`,
+          'ok'
+        );
+      } else {
+        setHintMessage(
+          dom.nameSettingHint,
+          'Usado na saudação, nos parabéns e na atividade "Meu Nome".',
+          ''
+        );
+      }
     }
     if (dom.photoStatusHint) {
       setHintMessage(
@@ -1680,6 +1927,9 @@
     btnRepeat.addEventListener('click', () => repeatCurrentAudio(btnRepeat));
     $('btn-settings-top').addEventListener('click', openSettings);
     $('btn-settings-home').addEventListener('click', openSettings);
+    if (dom.btnSwitchUser) {
+      dom.btnSwitchUser.addEventListener('click', logoutToOnboarding);
+    }
 
     // Words controls
     dom.btnOpenLevels.addEventListener('click', openLevelsModal);
@@ -1776,53 +2026,30 @@
     });
 
     // Onboarding modal ("Qual é o seu nome?")
-    const finishOnboarding = (rawName) => {
-      const parsed = global.LauraData.formatDisplayName(rawName);
-      if (!parsed) return;
-      state.settings.childFullName = parsed.fullName;
-      state.settings.onboardingCompleted = true;
-      saveStorage();
-      applyChildProfileUI();
-      dom.modalOnboarding.classList.add('hidden');
-      global.LauraAudio.playSyllableComplete();
-      global.LauraAudio.falarTexto(
-        `Olá, ${parsed.firstName}! Vamos brincar com sílabas e formar palavras?`
-      );
-    };
     if (dom.formOnboarding) {
       dom.formOnboarding.addEventListener('submit', (e) => {
         e.preventDefault();
-        finishOnboarding(dom.inputOnboardingName.value);
-      });
-    }
-    if (dom.btnOnboardingLaura) {
-      dom.btnOnboardingLaura.addEventListener('click', () => {
-        global.LauraAudio.playClick();
-        finishOnboarding(global.LauraData.DEFAULT_CHILD_NAME);
+        const res = loginAsUser(dom.inputOnboardingName.value, { speakGreeting: true });
+        if (!res && dom.inputOnboardingName) {
+          dom.inputOnboardingName.focus();
+        }
       });
     }
 
     // Save child name inside Área dos Pais
     if (dom.btnSaveChildName && dom.inputChildName) {
       dom.btnSaveChildName.addEventListener('click', () => {
-        const parsed = global.LauraData.formatDisplayName(dom.inputChildName.value);
-        if (!parsed) {
+        const res = loginAsUser(dom.inputChildName.value, { speakGreeting: false });
+        if (!res) {
           setHintMessage(dom.nameSettingHint, '⚠️ Digite pelo menos uma letra para o nome.', 'error');
           return;
         }
         global.LauraAudio.playClick();
-        state.settings.childFullName = parsed.fullName;
-        state.settings.onboardingCompleted = true;
-        saveStorage();
-        applyChildProfileUI();
         setHintMessage(
           dom.nameSettingHint,
-          `✅ Nome atualizado para ${parsed.fullName}!`,
+          `✅ Perfil de ${res.profile.fullName} ativo (IP: ${state.ipHash}).`,
           'ok'
         );
-        if (state.screen === 'name') {
-          startNameMode(state.nameMode.variant, false);
-        }
       });
     }
 
@@ -2052,7 +2279,7 @@
     window.addEventListener('keydown', onKeyDown);
   }
 
-  function init() {
+  async function init() {
     cacheDom();
     loadStorage();
     applySettingsToAudio();
@@ -2092,8 +2319,15 @@
     bindEvents();
     updateStarsAndBadges();
 
-    // Primeira visita: pergunta o nome da criança para personalizar o jogo!
-    if (!state.settings.onboardingCompleted) {
+    await resolveClientIpHash();
+
+    // Sessão ativa apenas enquanto a aba/app está aberto; ao fechar, pede o nome novamente.
+    const activeSessionName = getSessionUserName();
+    const restored = activeSessionName
+      ? loginAsUser(activeSessionName, { speakGreeting: false })
+      : null;
+
+    if (!restored) {
       dom.modalOnboarding.classList.remove('hidden');
       setTimeout(() => {
         if (dom.inputOnboardingName) dom.inputOnboardingName.focus();

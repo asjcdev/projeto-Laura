@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=2">
+  <link rel="stylesheet" href="css/styles.css?v=3">
 </head>
 <body>
   <div id="confetti-layer" aria-hidden="true"></div>
@@ -52,6 +52,10 @@
           <span id="home-stars">0</span>
           <span class="star-label">estrelinhas</span>
         </div>
+        <button id="btn-switch-user" class="pill-btn pill-home" type="button" title="Trocar usuário">
+          <span aria-hidden="true">👤</span>
+          <span>Trocar</span>
+        </button>
         <button id="btn-settings-home" class="pill-btn pill-settings" type="button">
           <span aria-hidden="true">⚙️</span>
           <span>Pais</span>
@@ -66,7 +70,7 @@
           </button>
         </div>
         <div class="home-hero-text">
-          <h1 id="home-title" class="home-title">Olá, Laura!</h1>
+          <h1 id="home-title" class="home-title">Olá!</h1>
           <p class="home-subtitle">Vamos brincar com sílabas e formar palavras?</p>
           <button id="btn-home-welcome" class="btn-cta btn-welcome" type="button">
             <span aria-hidden="true">🔊</span>
@@ -79,7 +83,7 @@
         <button class="mode-card mode-name" data-mode="name" type="button">
           <div class="mode-icon-wrap" id="card-art-name"></div>
           <div class="mode-card-title">Meu Nome</div>
-          <div id="card-name-sub" class="mode-card-sub">Laura Tobias da Cunha</div>
+          <div id="card-name-sub" class="mode-card-sub">Escreva seu nome!</div>
           <span class="mode-chip" id="badge-name">Escrever agora!</span>
         </button>
 
@@ -156,8 +160,8 @@
     <main id="screen-name" class="screen screen-activity hidden">
       <div class="activity-toolbar">
         <div class="segmented-group" role="tablist" aria-label="Modo do nome">
-          <button id="btn-name-full" class="seg-btn active" type="button">Nome Completo (Laura Tobias da Cunha)</button>
-          <button id="btn-name-first" class="seg-btn" type="button">Primeiro Nome (Laura)</button>
+          <button id="btn-name-full" class="seg-btn active" type="button">Nome Completo</button>
+          <button id="btn-name-first" class="seg-btn" type="button">Primeiro Nome</button>
         </div>
 
         <div class="toolbar-right">
@@ -177,17 +181,17 @@
           <div id="name-avatar" class="name-avatar"></div>
           <button id="name-speech-bubble" class="speech-bubble" type="button" title="Clique para ouvir novamente">
             <span class="bubble-speaker" aria-hidden="true">🔊</span>
-            <span id="name-speech-text">Seu nome é: Laura Tobias da Cunha. Vamos digitar?</span>
+            <span id="name-speech-text">Seu nome é: ... Vamos digitar?</span>
           </button>
         </div>
 
         <div id="name-prompt-banner" class="prompt-banner" aria-live="polite"></div>
 
-        <div id="name-words-container" class="name-words-container" aria-label="Letras do nome da Laura"></div>
+        <div id="name-words-container" class="name-words-container" aria-label="Letras do seu nome"></div>
 
         <div id="name-diploma" class="diploma-banner hidden">
-          <div id="diploma-title" class="diploma-title">⭐ Parabéns, Laura! Eu escrevi meu nome: ⭐</div>
-          <div id="diploma-name" class="diploma-name">LAURA TOBIAS DA CUNHA</div>
+          <div id="diploma-title" class="diploma-title">⭐ Parabéns! Eu escrevi meu nome: ⭐</div>
+          <div id="diploma-name" class="diploma-name"></div>
           <div class="diploma-actions">
             <button id="btn-name-listen-final" class="btn-cta btn-secondary" type="button">
               <span aria-hidden="true">🔊</span>
@@ -251,15 +255,12 @@
         <h2 id="onboarding-title" class="onboarding-title">🌟 Olá! Qual é o seu nome?</h2>
         <p class="onboarding-sub">Digite o nome da criança para personalizar o jogo e a atividade <strong>"Meu Nome"</strong>:</p>
         <form id="form-onboarding" class="onboarding-form">
-          <input id="input-onboarding-name" type="text" class="onboarding-input" maxlength="60" placeholder="Ex.: Sofia Silva ou Laura Tobias da Cunha" autocomplete="off" required>
+          <input id="input-onboarding-name" type="text" class="onboarding-input" maxlength="60" placeholder="Ex.: Maria Silva ou Pedro" autocomplete="off" required>
           <button class="btn-cta btn-primary onboarding-submit" type="submit">
             <span>Começar a Brincar!</span>
             <span aria-hidden="true">➜</span>
           </button>
         </form>
-        <button id="btn-onboarding-laura" class="pill-btn pill-home onboarding-preset" type="button">
-          👑 Usar "Laura Tobias da Cunha"
-        </button>
         <p class="setting-hint">Você pode trocar o nome e colocar uma foto depois em <strong>⚙️ Pais</strong>.</p>
       </div>
     </div>
@@ -412,10 +413,10 @@
   <script defer src="js/curriculum-1.js"></script>
   <script defer src="js/curriculum-2.js"></script>
   <script defer src="js/curriculum-3.js"></script>
-  <script defer src="js/data.js?v=2"></script>
+  <script defer src="js/data.js?v=3"></script>
   <script defer src="js/illustrations.js"></script>
   <script defer src="js/audio-manifest.js"></script>
-  <script defer src="js/audio.js?v=2"></script>
-  <script defer src="js/app.js?v=2"></script>
+  <script defer src="js/audio.js?v=3"></script>
+  <script defer src="js/app.js?v=3"></script>
 </body>
 </html>

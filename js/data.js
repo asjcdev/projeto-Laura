@@ -120,7 +120,7 @@
 
   const compiled = compileLevels(global.LauraCurriculumLevels || []);
 
-  const DEFAULT_CHILD_NAME = 'Laura Tobias da Cunha';
+  const DEFAULT_CHILD_NAME = 'Visitante';
   const LOWER_PREPOSITIONS = new Set(['da', 'de', 'do', 'das', 'dos', 'e']);
 
   const KNOWN_NAME_SYLLABLES = {
@@ -413,7 +413,7 @@
       consonant: 'L',
       color: '#2EC4B6',
       syllables: [
-        { text: 'LA', letters: ['L', 'A'], inputLetters: ['L', 'A'], ttsSyllable: 'lá', vowelTts: 'á', example: 'Laura', emoji: '👧' },
+        { text: 'LA', letters: ['L', 'A'], inputLetters: ['L', 'A'], ttsSyllable: 'lá', vowelTts: 'á', example: 'Lata', emoji: '🥫' },
         { text: 'LE', letters: ['L', 'E'], inputLetters: ['L', 'E'], ttsSyllable: 'lê', vowelTts: 'ê', example: 'Leão', emoji: '🦁' },
         { text: 'LI', letters: ['L', 'I'], inputLetters: ['L', 'I'], ttsSyllable: 'lí', vowelTts: 'i', example: 'Livro', emoji: '📖' },
         { text: 'LO', letters: ['L', 'O'], inputLetters: ['L', 'O'], ttsSyllable: 'lô', vowelTts: 'ô', example: 'Lobo', emoji: '🐺' },
