@@ -4,7 +4,7 @@ const DEFAULT_VOICE_ID = 'FGY2WhTYpPnrIDTdsKH5';
 const DEFAULT_MODEL_ID = 'eleven_multilingual_v2';
 const VOICE_ID_REGEX = /^[A-Za-z0-9]{10,40}$/;
 const ALLOWED_MODELS = new Set(['eleven_multilingual_v2', 'eleven_flash_v2_5', 'eleven_turbo_v2_5']);
-const MAX_TEXT_LENGTH = 260;
+const MAX_TEXT_LENGTH = 400;
 
 function parseBody(req) {
   if (!req || req.body == null) return {};
@@ -60,11 +60,23 @@ module.exports = async function handler(req, res) {
   const stability =
     body.voiceSettings && typeof body.voiceSettings.stability === 'number'
       ? Math.min(1, Math.max(0, body.voiceSettings.stability))
-      : 0.5;
+      : 0.38;
   const similarityBoost =
     body.voiceSettings && typeof body.voiceSettings.similarity_boost === 'number'
       ? Math.min(1, Math.max(0, body.voiceSettings.similarity_boost))
-      : 0.75;
+      : 0.8;
+  const style =
+    body.voiceSettings && typeof body.voiceSettings.style === 'number'
+      ? Math.min(1, Math.max(0, body.voiceSettings.style))
+      : 0.35;
+  const useSpeakerBoost =
+    body.voiceSettings && typeof body.voiceSettings.use_speaker_boost === 'boolean'
+      ? body.voiceSettings.use_speaker_boost
+      : true;
+  const speed =
+    body.voiceSettings && typeof body.voiceSettings.speed === 'number'
+      ? Math.min(1.2, Math.max(0.7, body.voiceSettings.speed))
+      : 0.95;
 
   try {
     const upstream = await fetch(
@@ -81,7 +93,10 @@ module.exports = async function handler(req, res) {
           model_id: modelId,
           voice_settings: {
             stability,
-            similarity_boost: similarityBoost
+            similarity_boost: similarityBoost,
+            style,
+            use_speaker_boost: useSpeakerBoost,
+            speed
           }
         })
       }

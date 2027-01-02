@@ -510,9 +510,15 @@
       .join(' <span>+</span> ');
     clearPromptAndShow(
       bannerEl,
-      `${chips} <span>=</span> <span class="prompt-key-chip chip-done">${syllable.text}</span> <span>✨</span>`,
+      `${chips} <span>=</span> <span class="prompt-key-chip chip-done">${syllable.text}</span> <span>✨ · Repita comigo:</span> <span class="prompt-key-chip chip-done">${syllable.text}</span>`,
       true
     );
+  }
+
+  function waitWhileSameRun(ms, myRun) {
+    return new Promise((resolve) => {
+      setTimeout(() => resolve(state.runId === myRun), ms);
+    });
   }
 
   // ==================== VISUAL KEYBOARD ====================
@@ -700,7 +706,7 @@
         const phrase =
           syl.letters.length === 1
             ? `${syl.ttsSyllable}!`
-            : `${global.LauraAudio.buildSyllableFormula(syl)} ${syl.ttsSyllable}!`;
+            : global.LauraAudio.buildSyllableFormula(syl);
         global.LauraAudio.falarTexto(phrase, { triggerEl: group });
       });
 
@@ -879,6 +885,8 @@
     if (state.runId !== myRun || state.screen !== 'words') return;
 
     if (!isLastSyllable) {
+      const stillActive = await waitWhileSameRun(900, myRun);
+      if (!stillActive || state.screen !== 'words') return;
       const nextSyl = wordObj.syllables[wm.syllableIndex];
       const nextInput = getSyllableInputLetters(nextSyl);
       state.transitioning = false;
@@ -1148,6 +1156,8 @@
     if (state.runId !== myRun || state.screen !== 'name') return;
 
     if (!completedAll) {
+      const stillActive = await waitWhileSameRun(900, myRun);
+      if (!stillActive || state.screen !== 'name') return;
       const nextWord = cfg.words[nm.wordIndex];
       const nextSyl = nextWord.syllables[nm.syllableIndex];
       state.transitioning = false;
@@ -1238,7 +1248,7 @@
         renderSyllableScreen(false);
         const currentBtn = dom.familySyllablesRow.querySelectorAll('.fam-syl-btn')[idx];
         const formula = global.LauraAudio.buildSyllableFormula(s);
-        global.LauraAudio.falarTexto(`${formula} ${s.ttsSyllable}!`, { triggerEl: currentBtn || btn });
+        global.LauraAudio.falarTexto(formula, { triggerEl: currentBtn || btn });
       });
       dom.familySyllablesRow.appendChild(btn);
     });
@@ -1999,7 +2009,7 @@
       global.LauraAudio.playClick();
       const syl = getCurrentSyllableItem();
       const formula = global.LauraAudio.buildSyllableFormula(syl);
-      global.LauraAudio.falarTexto(`${formula} ${syl.ttsSyllable}!`, {
+      global.LauraAudio.falarTexto(formula, {
         triggerEl: dom.eqResult
       });
     });

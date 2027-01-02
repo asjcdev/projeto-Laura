@@ -9,8 +9,10 @@
   const ELEVENLABS_VOICE_ID = 'FGY2WhTYpPnrIDTdsKH5'; // Voz "Laura" (moderna, compatível com plano gratuito)
   const ELEVENLABS_MODEL_ID = 'eleven_multilingual_v2';
   const ELEVENLABS_VOICE_SETTINGS = {
-    stability: 0.5,
-    similarity_boost: 0.75
+    stability: 0.38,
+    similarity_boost: 0.80,
+    style: 0.35,
+    use_speaker_boost: true
   };
 
   // Lista pronta de vozes populares da ElevenLabs (vozes modernas primeiro)
@@ -311,7 +313,10 @@
       let timer = null;
       const audio = new Audio(audioUrl);
       const targetRate = opts && opts.rate ? opts.rate : rate;
-      audio.playbackRate = Math.min(1.25, Math.max(0.75, targetRate / 0.88));
+      audio.playbackRate =
+        opts && opts.preserveNativeRate
+          ? 1
+          : Math.min(1.25, Math.max(0.75, targetRate / 0.88));
       audio.volume = 1;
       activeAudio = audio;
 
@@ -380,26 +385,43 @@
     return canUseServerProxy() && !currentElevenLabsApiKey;
   }
 
-  function getCacheKey(text, voiceId) {
-    return `${voiceId || currentElevenLabsVoiceId}::${normalizeKey(text)}`;
+  function getElevenLabsSpeed(targetRate) {
+    const r = Number(targetRate);
+    let mapped = 0.95;
+    if (!Number.isNaN(r)) {
+      if (r <= 0.78) {
+        mapped = 0.84;
+      } else if (r >= 0.98) {
+        mapped = 1.08;
+      } else {
+        mapped = 0.95;
+      }
+    }
+    return Math.round(Math.min(1.2, Math.max(0.7, mapped)) * 100) / 100;
   }
 
-  function fetchElevenLabsAudioUrl(texto) {
+  function getCacheKey(text, voiceId, speed) {
+    const s = typeof speed === 'number' ? speed : getElevenLabsSpeed(rate);
+    return `${voiceId || currentElevenLabsVoiceId}::${s}::${normalizeKey(text)}`;
+  }
+
+  function fetchElevenLabsAudioUrl(texto, opts) {
     const cleanText = String(texto || '').trim();
     const voiceId = currentElevenLabsVoiceId;
     const apiKey = currentElevenLabsApiKey;
     const useProxy = isUsingServerProxy();
-    const cacheKey = getCacheKey(cleanText, voiceId);
+    const elSpeed = getElevenLabsSpeed(opts && opts.rate ? opts.rate : rate);
+    const cacheKey = getCacheKey(cleanText, voiceId, elSpeed);
     if (!cleanText || !normalizeKey(cleanText)) {
       return Promise.reject(new Error('Texto vazio'));
     }
 
-    // 1. Cache em memória indexado por voz + texto (economiza créditos!)
+    // 1. Cache em memória indexado por voz + velocidade + texto (economiza créditos!)
     if (cacheAudios.has(cacheKey)) {
       return Promise.resolve({ url: cacheAudios.get(cacheKey), fromCache: true });
     }
 
-    // 2. Evita chamadas duplicadas simultâneas para a mesma voz + frase
+    // 2. Evita chamadas duplicadas simultâneas para a mesma voz + velocidade + frase
     if (pendingRequests.has(cacheKey)) {
       return pendingRequests.get(cacheKey);
     }
@@ -424,17 +446,21 @@
     const headers = useProxy
       ? { 'Content-Type': 'application/json', Accept: 'audio/mpeg' }
       : { 'xi-api-key': apiKey, 'Content-Type': 'application/json', Accept: 'audio/mpeg' };
+    const voiceSettings = {
+      ...ELEVENLABS_VOICE_SETTINGS,
+      speed: elSpeed
+    };
     const payload = useProxy
       ? {
           text: cleanText,
           voiceId,
           modelId: ELEVENLABS_MODEL_ID,
-          voiceSettings: ELEVENLABS_VOICE_SETTINGS
+          voiceSettings
         }
       : {
           text: cleanText,
           model_id: ELEVENLABS_MODEL_ID,
-          voice_settings: ELEVENLABS_VOICE_SETTINGS
+          voice_settings: voiceSettings
         };
 
     const requestPromise = (async () => {
@@ -532,7 +558,8 @@
   }
 
   async function speakElevenLabsOne(text, token, opts) {
-    const cacheKey = getCacheKey(text, currentElevenLabsVoiceId);
+    const elSpeed = getElevenLabsSpeed(opts && opts.rate ? opts.rate : rate);
+    const cacheKey = getCacheKey(text, currentElevenLabsVoiceId, elSpeed);
     const triggerEl = opts && opts.triggerEl;
 
     if (!cacheAudios.has(cacheKey)) {
@@ -540,12 +567,13 @@
     }
 
     try {
-      const result = await fetchElevenLabsAudioUrl(text);
+      const result = await fetchElevenLabsAudioUrl(text, opts);
       if (token !== speechToken) return false;
       const audioUrl = typeof result === 'string' ? result : result.url;
       const fromCache = typeof result === 'object' && Boolean(result.fromCache);
       lastAudioSource = fromCache ? 'elevenlabs-cache' : 'elevenlabs';
-      const res = await playAudioUrl(audioUrl, token, opts);
+      const playOpts = { ...(opts || {}), preserveNativeRate: true };
+      const res = await playAudioUrl(audioUrl, token, playOpts);
       if (!res.active) return false;
       if (res.ok) return true;
       lastElevenLabsError = 'Falha ao reproduzir o áudio retornado pela ElevenLabs.';
@@ -699,6 +727,25 @@
     return speakBrowserOne(text, token, opts, '');
   }
 
+  function combineItemsForElevenLabs(items) {
+    const parts = [];
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      let text = '';
+      if (typeof item === 'string') {
+        text = item.trim();
+      } else if (item && typeof item.text === 'string') {
+        text = item.text.trim();
+      }
+      if (!text) continue;
+      if (parts.length > 0 && parts[parts.length - 1].toLowerCase() === text.toLowerCase()) {
+        continue;
+      }
+      parts.push(text);
+    }
+    return parts.join(' ');
+  }
+
   async function speakSequence(items, sequenceOpts) {
     const hadActiveSpeech = cancelSpeechIfNeeded();
     stopActiveAudio();
@@ -709,6 +756,21 @@
     if (!speechEnabled || !items || !items.length) {
       setAudioUIState('idle', null);
       return myToken === speechToken;
+    }
+
+    if (voiceMode === 'elevenlabs' && !(sequenceOpts && sequenceOpts.preservePauses)) {
+      const combined = combineItemsForElevenLabs(items);
+      if (!combined) {
+        setAudioUIState('idle', null);
+        return myToken === speechToken;
+      }
+      try {
+        return await speakOne(combined, myToken, { triggerEl });
+      } finally {
+        if (myToken === speechToken) {
+          setAudioUIState('idle', null);
+        }
+      }
     }
 
     if (voiceMode === 'browser' && hadActiveSpeech) {
@@ -791,17 +853,29 @@
   }
 
   function speakSyllableResult(syllable, opts) {
+    const letters = syllable.inputLetters || syllable.letters || [];
     const formula = buildSyllableFormula(syllable);
-    const solo = `${syllable.ttsSyllable || syllable.text.toLowerCase()}!`;
+    const solo = syllable.ttsSyllable || syllable.text.toLowerCase();
+
+    if (letters.length === 1) {
+      return falarTexto(`Isso! Repita comigo... ${solo}!`, opts);
+    }
+
     if (voiceMode === 'elevenlabs') {
-      // Uma única chamada em cache economiza créditos da ElevenLabs
-      return falarTexto(`${formula} ${solo}`, opts);
+      return speakSequence(
+        [
+          { text: formula },
+          { pause: 750 },
+          { text: `Repita comigo... ${solo}!` }
+        ],
+        { ...(opts || {}), preservePauses: true }
+      );
     }
     return speakSequence(
       [
         { text: formula, pitch: 1.1 },
-        { pause: 450 },
-        { text: solo, rate: Math.max(0.72, rate - 0.1), pitch: 1.14 }
+        { pause: 750 },
+        { text: `Repita comigo: ${solo}!`, rate: Math.max(0.72, rate - 0.08), pitch: 1.12 }
       ],
       opts
     );
