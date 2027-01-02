@@ -17,6 +17,7 @@
     voiceURI: '',
     rate: 0.88,
     speechEnabled: true,
+    micRepeatEnabled: true,
     showKeyHint: true,
     showGhostLetter: true,
     sfxEnabled: true
@@ -30,6 +31,7 @@
     'voiceURI',
     'rate',
     'speechEnabled',
+    'micRepeatEnabled',
     'showKeyHint',
     'showGhostLetter',
     'sfxEnabled'
@@ -166,6 +168,15 @@
     dom.inputOnboardingName = $('input-onboarding-name');
     dom.btnSwitchUser = $('btn-switch-user');
     dom.toggleSpeech = $('toggle-speech');
+    dom.toggleMicRepeat = $('toggle-mic-repeat');
+    dom.btnTestMic = $('btn-test-mic');
+    dom.micSettingHint = $('mic-setting-hint');
+    dom.micListenCard = $('mic-listen-card');
+    dom.micPromptLabel = $('mic-prompt-label');
+    dom.micTargetChip = $('mic-target-chip');
+    dom.micMeterBars = $('mic-meter-bars');
+    dom.micListenStatus = $('mic-listen-status');
+    dom.btnMicSkip = $('btn-mic-skip');
     dom.toggleKeyHint = $('toggle-key-hint');
     dom.toggleGhost = $('toggle-ghost');
     dom.toggleSfx = $('toggle-sfx');
@@ -386,6 +397,7 @@
   }
 
   function logoutToOnboarding() {
+    abortMicListening();
     global.LauraAudio.playClick();
     global.LauraAudio.cancel();
     state.runId += 1;
@@ -521,6 +533,175 @@
     });
   }
 
+  // ==================== HYBRID MICROPHONE UI ====================
+  const MIC_BAR_WEIGHTS = [0.42, 0.68, 0.9, 1.0, 0.88, 0.66, 0.4];
+
+  function updateMicMeter(level) {
+    if (!dom.micMeterBars) return;
+    const norm = Math.min(1, Math.max(0, Number(level) || 0));
+    const bars = dom.micMeterBars.querySelectorAll('.mic-bar');
+    bars.forEach((bar, idx) => {
+      const weight = MIC_BAR_WEIGHTS[idx] || 0.5;
+      const heightPx = Math.round(6 + norm * 16 * weight);
+      bar.style.height = `${heightPx}px`;
+    });
+  }
+
+  function showMicCard(labelText, targetText, statusText) {
+    if (!dom.micListenCard) return;
+    dom.micListenCard.classList.remove('hidden', 'is-matched');
+    if (dom.micPromptLabel) dom.micPromptLabel.textContent = labelText;
+    if (dom.micTargetChip) dom.micTargetChip.textContent = targetText;
+    if (dom.micListenStatus) dom.micListenStatus.textContent = statusText || 'Ouvindo você...';
+    if (dom.btnMicSkip) dom.btnMicSkip.classList.remove('hidden');
+    updateMicMeter(0);
+  }
+
+  function hideMicCard() {
+    if (!dom.micListenCard) return;
+    dom.micListenCard.classList.add('hidden');
+    dom.micListenCard.classList.remove('is-matched');
+    updateMicMeter(0);
+  }
+
+  function abortMicListening() {
+    if (global.LauraMic) {
+      global.LauraMic.cancel();
+    }
+    hideMicCard();
+  }
+
+  async function promptMicRepeatSyllable(syl, myRun) {
+    if (!state.settings.micRepeatEnabled || !global.LauraMic) {
+      return waitWhileSameRun(900, myRun);
+    }
+    if (state.runId !== myRun) return false;
+
+    const label = syl.text;
+    const spoken = syl.ttsSyllable || syl.text.toLowerCase();
+    showMicCard('Fale bem alto:', label, 'Ouvindo você...');
+
+    const res = await global.LauraMic.listenForVoiceActivity({
+      targetLabel: label,
+      reminderMs: 5500,
+      maxReminders: 2,
+      onLevel: updateMicMeter,
+      onStatus: (txt) => {
+        if (state.runId === myRun && dom.micListenStatus) {
+          dom.micListenStatus.textContent = txt;
+        }
+      },
+      onReminder: async () => {
+        if (state.runId !== myRun) return;
+        const firstName = getChildProfile().firstName;
+        if (dom.micListenStatus) {
+          dom.micListenStatus.textContent = `Fala comigo bem alto: ${label}!`;
+        }
+        await global.LauraAudio.falarTexto(`${firstName}, fala bem alto comigo: ${spoken}.`);
+      }
+    });
+
+    if (state.runId !== myRun) {
+      hideMicCard();
+      return false;
+    }
+
+    if (res.status === 'unavailable') {
+      if (dom.micListenStatus) {
+        dom.micListenStatus.textContent = 'Microfone indisponível — continuando!';
+      }
+      if (dom.btnMicSkip) dom.btnMicSkip.classList.add('hidden');
+      const ok = await waitWhileSameRun(700, myRun);
+      hideMicCard();
+      return ok;
+    }
+
+    if (res.status === 'matched') {
+      global.LauraAudio.playKeyCorrect();
+      if (dom.micListenCard) dom.micListenCard.classList.add('is-matched');
+      if (dom.micListenStatus) dom.micListenStatus.textContent = 'Isso! Muito bem! ⭐';
+      if (dom.btnMicSkip) dom.btnMicSkip.classList.add('hidden');
+      updateMicMeter(0.85);
+      const ok = await waitWhileSameRun(650, myRun);
+      hideMicCard();
+      return ok;
+    }
+
+    hideMicCard();
+    return res.status === 'skipped';
+  }
+
+  async function promptMicRepeatWord(wordObj, myRun) {
+    if (!state.settings.micRepeatEnabled || !global.LauraMic) return true;
+    if (state.runId !== myRun) return false;
+
+    await global.LauraAudio.falarTexto(`Agora fale a palavra: ${wordObj.ttsWord}.`);
+    if (state.runId !== myRun || state.screen !== 'words') return false;
+
+    showMicCard('Fale a palavra:', wordObj.word, 'Ouvindo você...');
+
+    const res = await global.LauraMic.listenForWord({
+      targetWord: wordObj.word,
+      targetTtsWord: wordObj.ttsWord,
+      reminderMs: 6000,
+      onLevel: updateMicMeter,
+      onStatus: (txt) => {
+        if (state.runId === myRun && dom.micListenStatus) {
+          dom.micListenStatus.textContent = txt;
+        }
+      },
+      onTryAgain: async () => {
+        if (state.runId !== myRun) return;
+        if (dom.micListenStatus) {
+          dom.micListenStatus.textContent = `Quase! Fale bem alto: ${wordObj.word}!`;
+        }
+        await global.LauraAudio.falarTexto(`Quase! Fale bem alto: ${wordObj.ttsWord}.`);
+      },
+      onReminder: async () => {
+        if (state.runId !== myRun) return;
+        const firstName = getChildProfile().firstName;
+        if (dom.micListenStatus) {
+          dom.micListenStatus.textContent = `Fala comigo a palavra: ${wordObj.word}!`;
+        }
+        await global.LauraAudio.falarTexto(
+          `${firstName}, fala comigo a palavra: ${wordObj.ttsWord}.`
+        );
+      }
+    });
+
+    if (state.runId !== myRun) {
+      hideMicCard();
+      return false;
+    }
+
+    if (res.status === 'unavailable') {
+      if (dom.micListenStatus) {
+        dom.micListenStatus.textContent = 'Microfone indisponível — continuando!';
+      }
+      if (dom.btnMicSkip) dom.btnMicSkip.classList.add('hidden');
+      const ok = await waitWhileSameRun(700, myRun);
+      hideMicCard();
+      return ok;
+    }
+
+    if (res.status === 'matched') {
+      global.LauraAudio.playSyllableComplete();
+      if (dom.micListenCard) dom.micListenCard.classList.add('is-matched');
+      if (dom.micListenStatus) {
+        dom.micListenStatus.textContent = `Isso! Você falou ${wordObj.word}! ⭐`;
+      }
+      if (dom.btnMicSkip) dom.btnMicSkip.classList.add('hidden');
+      burstConfetti(24);
+      updateMicMeter(0.95);
+      const ok = await waitWhileSameRun(850, myRun);
+      hideMicCard();
+      return ok;
+    }
+
+    hideMicCard();
+    return res.status === 'skipped';
+  }
+
   // ==================== VISUAL KEYBOARD ====================
   function buildKeyboard(container) {
     container.innerHTML = '';
@@ -573,6 +754,7 @@
   function showScreen(name) {
     state.runId += 1;
     state.transitioning = false;
+    abortMicListening();
     global.LauraAudio.cancel();
     closeAllModals();
 
@@ -640,6 +822,7 @@
       if (allDone) btn.classList.add('group-done');
       btn.textContent = allDone ? `${g.label} ★` : g.label;
       btn.addEventListener('click', () => {
+        abortMicListening();
         global.LauraAudio.playClick();
         state.wordMode.groupIndex = idx;
         state.wordMode.wordIndex = 0;
@@ -810,9 +993,8 @@
     });
 
     if (Audio.getVoiceMode() === 'elevenlabs') {
-      const sylList = wordObj.syllables.map((s) => s.ttsSyllable).join('... ');
       await Audio.falarTexto(
-        `${sylList}... ${wordObj.ttsWord}! Parabéns, ${getChildProfile().firstName}!`,
+        `Muito bem! Você formou a palavra ${wordObj.ttsWord}! Parabéns, ${getChildProfile().firstName}!`,
         { triggerEl }
       );
       return;
@@ -885,7 +1067,7 @@
     if (state.runId !== myRun || state.screen !== 'words') return;
 
     if (!isLastSyllable) {
-      const stillActive = await waitWhileSameRun(900, myRun);
+      const stillActive = await promptMicRepeatSyllable(syl, myRun);
       if (!stillActive || state.screen !== 'words') return;
       const nextSyl = wordObj.syllables[wm.syllableIndex];
       const nextInput = getSyllableInputLetters(nextSyl);
@@ -926,10 +1108,19 @@
     global.LauraAudio.playWordCelebration();
     burstConfetti(48);
 
-    await speakWordFinalCelebration(wordObj);
+    const btnWordNext = $('btn-word-next');
+    if (btnWordNext && state.settings.micRepeatEnabled) btnWordNext.disabled = true;
+    try {
+      await speakWordFinalCelebration(wordObj);
+      if (state.runId !== myRun || state.screen !== 'words') return;
+      await promptMicRepeatWord(wordObj, myRun);
+    } finally {
+      if (btnWordNext) btnWordNext.disabled = false;
+    }
   }
 
   function goToNextWord() {
+    abortMicListening();
     global.LauraAudio.playClick();
     const levels = global.LauraData.LEVELS;
     const lvl = getCurrentLevel();
@@ -1004,6 +1195,7 @@
   }
 
   function startNameMode(variant, shouldSpeak) {
+    abortMicListening();
     state.runId += 1;
     state.transitioning = false;
     state.nameMode.variant = variant || 'full';
@@ -1156,7 +1348,7 @@
     if (state.runId !== myRun || state.screen !== 'name') return;
 
     if (!completedAll) {
-      const stillActive = await waitWhileSameRun(900, myRun);
+      const stillActive = await promptMicRepeatSyllable(syl, myRun);
       if (!stillActive || state.screen !== 'name') return;
       const nextWord = cfg.words[nm.wordIndex];
       const nextSyl = nextWord.syllables[nm.syllableIndex];
@@ -1225,6 +1417,7 @@
       const allDone = f.syllables.every((s) => state.progress.completedSyllables[s.text]);
       if (allDone) btn.classList.add('all-done');
       btn.addEventListener('click', () => {
+        abortMicListening();
         global.LauraAudio.playClick();
         state.syllableMode.consonantIndex = idx;
         state.syllableMode.syllableIndex = 0;
@@ -1243,6 +1436,7 @@
       if (isDone) btn.classList.add('done');
       btn.textContent = isDone ? `${s.text} ⭐` : s.text;
       btn.addEventListener('click', () => {
+        abortMicListening();
         global.LauraAudio.playClick();
         state.syllableMode.syllableIndex = idx;
         renderSyllableScreen(false);
@@ -1374,12 +1568,21 @@
       famBtns[sm.syllableIndex].textContent = `${syl.text} ⭐`;
     }
 
-    await global.LauraAudio.speakSyllableResult(syl);
+    const btnSylNext = $('btn-syl-next');
+    if (btnSylNext && state.settings.micRepeatEnabled) btnSylNext.disabled = true;
+    try {
+      await global.LauraAudio.speakSyllableResult(syl);
+      if (state.runId !== myRun || state.screen !== 'syllables') return;
+      await promptMicRepeatSyllable(syl, myRun);
+    } finally {
+      if (btnSylNext) btnSylNext.disabled = false;
+    }
     if (state.runId !== myRun || state.screen !== 'syllables') return;
     state.transitioning = false;
   }
 
   function goToNextSyllable() {
+    abortMicListening();
     global.LauraAudio.playClick();
     const fam = getCurrentFamily();
     if (state.syllableMode.syllableIndex < fam.syllables.length - 1) {
@@ -1481,6 +1684,7 @@
 
   // ==================== MODALS: 22 LEVELS, GALLERY & SETTINGS ====================
   function openLevelsModal() {
+    abortMicListening();
     global.LauraAudio.playClick();
     dom.levelsGrid.innerHTML = '';
 
@@ -1532,6 +1736,7 @@
   }
 
   function openGallery() {
+    abortMicListening();
     global.LauraAudio.playClick();
     const lvl = getCurrentLevel();
     const currentWord = getCurrentWordObj();
@@ -1806,6 +2011,7 @@
   }
 
   function openSettings() {
+    abortMicListening();
     global.LauraAudio.playClick();
     applyChildProfileUI();
     populateElevenLabsVoices();
@@ -1857,6 +2063,14 @@
       }
     }
     dom.toggleSpeech.checked = state.settings.speechEnabled;
+    if (dom.toggleMicRepeat) dom.toggleMicRepeat.checked = Boolean(state.settings.micRepeatEnabled);
+    if (dom.micSettingHint) {
+      setHintMessage(
+        dom.micSettingHint,
+        'Abre sozinho após "Repita comigo" e pausa enquanto a IA fala.',
+        ''
+      );
+    }
     dom.toggleKeyHint.checked = state.settings.showKeyHint;
     dom.toggleGhost.checked = state.settings.showGhostLetter;
     dom.toggleSfx.checked = state.settings.sfxEnabled;
@@ -2252,6 +2466,49 @@
       global.LauraAudio.setEnabled(state.settings.speechEnabled);
       saveStorage();
     });
+    if (dom.btnMicSkip) {
+      dom.btnMicSkip.addEventListener('click', () => {
+        global.LauraAudio.playClick();
+        if (global.LauraMic) global.LauraMic.skip();
+      });
+    }
+    if (dom.toggleMicRepeat) {
+      dom.toggleMicRepeat.addEventListener('change', () => {
+        state.settings.micRepeatEnabled = dom.toggleMicRepeat.checked;
+        if (!state.settings.micRepeatEnabled && global.LauraMic) {
+          global.LauraMic.releaseStream();
+        }
+        saveStorage();
+      });
+    }
+    if (dom.btnTestMic) {
+      dom.btnTestMic.addEventListener('click', async () => {
+        if (!global.LauraMic) return;
+        dom.btnTestMic.disabled = true;
+        setHintMessage(dom.micSettingHint, 'Fale algo por 2 segundos para testar...', '');
+        const res = await global.LauraMic.testMicrophone((lvl) => {
+          if (lvl > 0.25 && dom.micSettingHint) {
+            setHintMessage(dom.micSettingHint, '🎤 Estou ouvindo sua voz!', 'ok');
+          }
+        });
+        dom.btnTestMic.disabled = false;
+        if (res.ok) {
+          setHintMessage(
+            dom.micSettingHint,
+            res.heardVoice
+              ? '✅ Microfone funcionando! (voz detectada)'
+              : '✅ Microfone liberado! (nenhuma voz alta detectada no teste)',
+            'ok'
+          );
+        } else {
+          setHintMessage(
+            dom.micSettingHint,
+            `⚠️ ${res.error || 'Não foi possível testar o microfone.'}`,
+            'error'
+          );
+        }
+      });
+    }
     dom.toggleKeyHint.addEventListener('change', () => {
       state.settings.showKeyHint = dom.toggleKeyHint.checked;
       saveStorage();

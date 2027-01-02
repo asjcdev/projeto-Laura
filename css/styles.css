@@ -1686,6 +1686,7 @@ button, select {
 }
 
 .toggle-input {
+  flex: 0 0 24px;
   width: 24px;
   height: 24px;
   accent-color: var(--green);
@@ -2148,5 +2149,187 @@ button, select {
     right: 10px;
     font-size: 0.82rem;
     padding: 6px 11px;
+  }
+}
+
+/* ==================== FLOATING MICROPHONE CARD ==================== */
+.mic-listen-card {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  width: calc(100% - 24px);
+  max-width: 520px;
+  z-index: 65;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.98);
+  border: 3px solid #FF6B8B;
+  border-radius: 24px;
+  box-shadow: 0 14px 36px rgba(255, 107, 139, 0.25), 0 4px 12px rgba(45, 42, 62, 0.12);
+  animation: micCardBorder 2s ease-in-out infinite;
+}
+
+.mic-listen-card.is-matched {
+  border-color: #2EC4B6;
+  background: #F0FFF9;
+  box-shadow: 0 14px 36px rgba(46, 196, 182, 0.3), 0 4px 12px rgba(45, 42, 62, 0.12);
+  animation: none;
+}
+
+.mic-icon-pulse {
+  flex: 0 0 54px;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #FF6B8B, #FF9F1C);
+  color: #fff;
+  font-size: 1.7rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  animation: micPulse 1.3s ease-in-out infinite;
+}
+
+.mic-listen-card.is-matched .mic-icon-pulse {
+  background: linear-gradient(135deg, #2EC4B6, #52B788);
+  animation: none;
+}
+
+.mic-card-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mic-prompt-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #2D2A3E;
+}
+
+.mic-meter-bars {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+}
+
+.mic-bar {
+  width: 8px;
+  height: 6px;
+  border-radius: 999px;
+  background: #FF6B8B;
+  transition: height 90ms ease-out, background-color 180ms ease;
+}
+
+.mic-bar:nth-child(2),
+.mic-bar:nth-child(6) {
+  background: #FF9F1C;
+}
+
+.mic-bar:nth-child(3),
+.mic-bar:nth-child(5) {
+  background: #7B61FF;
+}
+
+.mic-bar:nth-child(4) {
+  background: #2EC4B6;
+}
+
+.mic-listen-card.is-matched .mic-bar {
+  background: #52B788;
+}
+
+.mic-listen-status {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #6B6580;
+}
+
+.mic-listen-card.is-matched .mic-listen-status {
+  color: #1B7F5C;
+}
+
+.mic-skip-btn {
+  flex: 0 0 auto;
+  border: 2px solid #E2DCEB;
+  background: #F8F6FC;
+  color: #6B6580;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.mic-skip-btn:hover {
+  background: #EEEAF6;
+}
+
+.mic-skip-btn:active {
+  transform: translateY(1px);
+}
+
+.mic-settings-subrow {
+  padding-top: 0;
+  margin-top: -6px;
+}
+
+@keyframes micPulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 107, 139, 0.5);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 12px rgba(255, 107, 139, 0);
+  }
+}
+
+@keyframes micCardBorder {
+  0%, 100% {
+    border-color: #FF6B8B;
+  }
+  50% {
+    border-color: #2EC4B6;
+  }
+}
+
+@media (max-width: 600px) {
+  .mic-listen-card {
+    bottom: 10px;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 20px;
+  }
+
+  .mic-icon-pulse {
+    flex-basis: 44px;
+    width: 44px;
+    height: 44px;
+    font-size: 1.35rem;
+  }
+
+  .mic-prompt-line {
+    font-size: 0.94rem;
+    gap: 6px;
+  }
+
+  .mic-skip-btn {
+    padding: 5px 9px;
+    font-size: 0.74rem;
   }
 }

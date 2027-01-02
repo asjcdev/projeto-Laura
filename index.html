@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=3">
+  <link rel="stylesheet" href="css/styles.css?v=4">
 </head>
 <body>
   <div id="confetti-layer" aria-hidden="true"></div>
@@ -245,6 +245,28 @@
 
       <section id="syllable-keyboard" class="keyboard-area" aria-label="Teclado visual"></section>
     </main>
+
+    <!-- FLOATING MICROPHONE LISTEN CARD (Modo Híbrido) -->
+    <div id="mic-listen-card" class="mic-listen-card hidden" role="status" aria-live="polite">
+      <div class="mic-icon-pulse" aria-hidden="true">🎤</div>
+      <div class="mic-card-body">
+        <div class="mic-prompt-line">
+          <span id="mic-prompt-label">Fale bem alto:</span>
+          <span id="mic-target-chip" class="prompt-key-chip chip-active">BA</span>
+        </div>
+        <div id="mic-meter-bars" class="mic-meter-bars" aria-hidden="true">
+          <span class="mic-bar"></span>
+          <span class="mic-bar"></span>
+          <span class="mic-bar"></span>
+          <span class="mic-bar"></span>
+          <span class="mic-bar"></span>
+          <span class="mic-bar"></span>
+          <span class="mic-bar"></span>
+        </div>
+        <div id="mic-listen-status" class="mic-listen-status">Ouvindo você...</div>
+      </div>
+      <button id="btn-mic-skip" class="mic-skip-btn" type="button" title="Pular microfone">Pular ⏭️</button>
+    </div>
   </div>
 
   <!-- MODAL: ONBOARDING (QUAL É O SEU NOME?) -->
@@ -389,6 +411,18 @@
         </div>
 
         <div class="setting-row toggle-row">
+          <span>Microfone: repetir sílabas e palavras em voz alta</span>
+          <input id="toggle-mic-repeat" type="checkbox" class="toggle-input" checked>
+        </div>
+
+        <div class="setting-row mic-settings-subrow">
+          <div class="voice-controls">
+            <button id="btn-test-mic" class="pill-btn pill-audio" type="button">🎤 Testar Microfone</button>
+          </div>
+          <p id="mic-setting-hint" class="setting-hint">Abre sozinho após "Repita comigo" e pausa enquanto a IA fala.</p>
+        </div>
+
+        <div class="setting-row toggle-row">
           <span>Destacar tecla brilhando no teclado</span>
           <input id="toggle-key-hint" type="checkbox" class="toggle-input" checked>
         </div>
@@ -416,7 +450,8 @@
   <script defer src="js/data.js?v=3"></script>
   <script defer src="js/illustrations.js"></script>
   <script defer src="js/audio-manifest.js"></script>
-  <script defer src="js/audio.js?v=5"></script>
-  <script defer src="js/app.js?v=5"></script>
+  <script defer src="js/audio.js?v=6"></script>
+  <script defer src="js/mic.js?v=1"></script>
+  <script defer src="js/app.js?v=7"></script>
 </body>
 </html>

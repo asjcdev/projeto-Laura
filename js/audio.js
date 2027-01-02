@@ -9,11 +9,14 @@
   const ELEVENLABS_VOICE_ID = 'FGY2WhTYpPnrIDTdsKH5'; // Voz "Laura" (moderna, compatível com plano gratuito)
   const ELEVENLABS_MODEL_ID = 'eleven_multilingual_v2';
   const ELEVENLABS_VOICE_SETTINGS = {
-    stability: 0.38,
+    stability: 0.72,
     similarity_boost: 0.80,
-    style: 0.35,
+    style: 0.0,
     use_speaker_boost: true
   };
+  const ELEVENLABS_SEED = 42;
+  const ELEVENLABS_PTBR_ANCHOR =
+    'Olá! Eu sou a professora de português do Brasil e falo com voz doce, calma e sempre no mesmo tom.';
 
   // Lista pronta de vozes populares da ElevenLabs (vozes modernas primeiro)
   const ELEVENLABS_PRESET_VOICES = [
@@ -450,16 +453,24 @@
       ...ELEVENLABS_VOICE_SETTINGS,
       speed: elSpeed
     };
+    const previousText =
+      opts && typeof opts.previousText === 'string' && opts.previousText.trim()
+        ? opts.previousText.trim().slice(0, 300)
+        : ELEVENLABS_PTBR_ANCHOR;
     const payload = useProxy
       ? {
           text: cleanText,
           voiceId,
           modelId: ELEVENLABS_MODEL_ID,
+          seed: ELEVENLABS_SEED,
+          previousText,
           voiceSettings
         }
       : {
           text: cleanText,
           model_id: ELEVENLABS_MODEL_ID,
+          seed: ELEVENLABS_SEED,
+          previous_text: previousText,
           voice_settings: voiceSettings
         };
 
@@ -858,7 +869,7 @@
     const solo = syllable.ttsSyllable || syllable.text.toLowerCase();
 
     if (letters.length === 1) {
-      return falarTexto(`Isso! Repita comigo... ${solo}!`, opts);
+      return falarTexto(`Isso! Repita comigo: ${solo}.`, opts);
     }
 
     if (voiceMode === 'elevenlabs') {
@@ -866,7 +877,10 @@
         [
           { text: formula },
           { pause: 750 },
-          { text: `Repita comigo... ${solo}!` }
+          {
+            text: `Repita comigo: ${solo}.`,
+            previousText: `${ELEVENLABS_PTBR_ANCHOR} ${formula}`
+          }
         ],
         { ...(opts || {}), preservePauses: true }
       );
@@ -875,7 +889,7 @@
       [
         { text: formula, pitch: 1.1 },
         { pause: 750 },
-        { text: `Repita comigo: ${solo}!`, rate: Math.max(0.72, rate - 0.08), pitch: 1.12 }
+        { text: `Repita comigo: ${solo}.`, rate: Math.max(0.72, rate - 0.08), pitch: 1.12 }
       ],
       opts
     );

@@ -60,7 +60,7 @@ module.exports = async function handler(req, res) {
   const stability =
     body.voiceSettings && typeof body.voiceSettings.stability === 'number'
       ? Math.min(1, Math.max(0, body.voiceSettings.stability))
-      : 0.38;
+      : 0.72;
   const similarityBoost =
     body.voiceSettings && typeof body.voiceSettings.similarity_boost === 'number'
       ? Math.min(1, Math.max(0, body.voiceSettings.similarity_boost))
@@ -68,7 +68,7 @@ module.exports = async function handler(req, res) {
   const style =
     body.voiceSettings && typeof body.voiceSettings.style === 'number'
       ? Math.min(1, Math.max(0, body.voiceSettings.style))
-      : 0.35;
+      : 0.0;
   const useSpeakerBoost =
     body.voiceSettings && typeof body.voiceSettings.use_speaker_boost === 'boolean'
       ? body.voiceSettings.use_speaker_boost
@@ -77,6 +77,31 @@ module.exports = async function handler(req, res) {
     body.voiceSettings && typeof body.voiceSettings.speed === 'number'
       ? Math.min(1.2, Math.max(0.7, body.voiceSettings.speed))
       : 0.95;
+
+  const seed =
+    typeof body.seed === 'number' && Number.isFinite(body.seed)
+      ? Math.min(4294967295, Math.max(0, Math.floor(body.seed)))
+      : 42;
+  const previousText =
+    typeof body.previousText === 'string' && body.previousText.trim()
+      ? body.previousText.trim().slice(0, 300)
+      : '';
+
+  const upstreamPayload = {
+    text,
+    model_id: modelId,
+    seed,
+    voice_settings: {
+      stability,
+      similarity_boost: similarityBoost,
+      style,
+      use_speaker_boost: useSpeakerBoost,
+      speed
+    }
+  };
+  if (previousText) {
+    upstreamPayload.previous_text = previousText;
+  }
 
   try {
     const upstream = await fetch(
@@ -88,17 +113,7 @@ module.exports = async function handler(req, res) {
           'Content-Type': 'application/json',
           Accept: 'audio/mpeg'
         },
-        body: JSON.stringify({
-          text,
-          model_id: modelId,
-          voice_settings: {
-            stability,
-            similarity_boost: similarityBoost,
-            style,
-            use_speaker_boost: useSpeakerBoost,
-            speed
-          }
-        })
+        body: JSON.stringify(upstreamPayload)
       }
     );
 
