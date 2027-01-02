@@ -215,17 +215,19 @@ button, select {
 
 /* ==================== SCREEN 1: HOME ==================== */
 .screen-home {
-  justify-content: center;
-  gap: clamp(14px, 2.5vh, 26px);
-  padding: 6px 4px;
+  justify-content: flex-start;
+  gap: clamp(14px, 2.4vh, 26px);
+  padding: 10px 4px 18px;
+  overflow-y: auto;
 }
 
 .home-top-actions {
-  position: absolute;
-  top: 14px;
-  right: 20px;
+  position: static;
+  width: 100%;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -234,6 +236,7 @@ button, select {
   align-items: center;
   justify-content: center;
   gap: clamp(16px, 3vw, 34px);
+  padding-top: 20px;
 }
 
 .home-avatar-wrap {
@@ -244,7 +247,7 @@ button, select {
 }
 
 .home-avatar {
-  width: clamp(128px, 16vw, 178px);
+  width: clamp(118px, 13vw, 156px);
   aspect-ratio: 240 / 200;
   display: flex;
   align-items: center;
@@ -409,7 +412,7 @@ button, select {
 .home-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(2.2rem, 4.4vw, 3.6rem);
+  font-size: clamp(2rem, 3.8vw, 3.2rem);
   font-weight: 700;
   color: var(--pink-dark);
   line-height: 1.05;
@@ -424,17 +427,17 @@ button, select {
 
 .mode-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(14px, 2vw, 22px);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(12px, 1.5vw, 18px);
   width: 100%;
-  max-width: 860px;
+  max-width: 1220px;
   margin: 0 auto;
 }
 
 .mode-card {
   border: none;
   border-radius: var(--radius-xl);
-  padding: clamp(16px, 2.4vh, 26px) 18px;
+  padding: clamp(16px, 2.2vh, 24px) 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -472,15 +475,16 @@ button, select {
 }
 
 .mode-icon-wrap {
-  width: clamp(118px, 13vw, 164px);
-  height: clamp(98px, 12vh, 132px);
+  width: 100%;
+  max-width: 146px;
+  height: clamp(86px, 11vh, 112px);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .mode-syllable-art {
-  gap: 5px;
+  gap: 4px;
   width: 100%;
 }
 
@@ -488,12 +492,12 @@ button, select {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 44px;
-  height: 52px;
-  padding: 0 8px;
-  border-radius: 14px;
+  min-width: 34px;
+  height: 42px;
+  padding: 0 6px;
+  border-radius: 11px;
   font-family: var(--font-display);
-  font-size: 1.55rem;
+  font-size: 1.2rem;
   font-weight: 700;
   color: #FFFFFF;
   background: var(--purple);
@@ -512,7 +516,7 @@ button, select {
 
 .mini-op {
   font-family: var(--font-display);
-  font-size: 1.5rem;
+  font-size: 1.15rem;
   font-weight: 700;
   color: var(--text-soft);
 }
@@ -533,12 +537,12 @@ button, select {
 
 .mode-card-title {
   font-family: var(--font-display);
-  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  font-size: clamp(1.15rem, 1.6vw, 1.45rem);
   font-weight: 700;
 }
 
 .mode-card-sub {
-  font-size: 0.98rem;
+  font-size: 0.9rem;
   font-weight: 700;
   color: var(--text-soft);
 }
@@ -547,9 +551,9 @@ button, select {
   margin-top: 4px;
   background: rgba(255, 255, 255, 0.85);
   border-radius: 999px;
-  padding: 5px 14px;
+  padding: 4px 12px;
   font-family: var(--font-display);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   font-weight: 600;
   color: var(--text);
 }
@@ -1981,11 +1985,6 @@ button, select {
     align-items: center;
   }
 
-  .mode-grid {
-    grid-template-columns: 1fr;
-    max-width: 420px;
-  }
-
   .stage-area {
     flex: 0 0 auto;
     overflow: visible;
@@ -2127,7 +2126,19 @@ button, select {
   }
 }
 
+@media (max-width: 1024px) {
+  .mode-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 720px;
+  }
+}
+
 @media (max-width: 600px) {
+  .mode-grid {
+    grid-template-columns: 1fr;
+    max-width: 420px;
+  }
+
   .topbar {
     flex-wrap: wrap;
     gap: 6px;
