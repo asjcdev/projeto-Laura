@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=4">
+  <link rel="stylesheet" href="css/styles.css?v=5">
 </head>
 <body>
   <div id="confetti-layer" aria-hidden="true"></div>
@@ -105,6 +105,13 @@
           <div class="mode-card-title">Aprender Sílabas</div>
           <div class="mode-card-sub">B com A faz BA!</div>
           <span class="mode-chip" id="badge-syllables">0 / 60 sílabas</span>
+        </button>
+
+        <button class="mode-card mode-stories" data-mode="stories" type="button">
+          <div class="mode-icon-wrap mode-stories-art" aria-hidden="true">📖</div>
+          <div class="mode-card-title">Histórias Infantis</div>
+          <div class="mode-card-sub">Ouça e digite contos mágicos!</div>
+          <span class="mode-chip" id="badge-stories">0 / 6 histórias</span>
         </button>
       </section>
     </main>
@@ -244,6 +251,74 @@
       </section>
 
       <section id="syllable-keyboard" class="keyboard-area" aria-label="Teclado visual"></section>
+    </main>
+
+    <!-- SCREEN 5: HISTÓRIAS INFANTIS -->
+    <main id="screen-stories" class="screen screen-activity hidden">
+      <!-- Library view -->
+      <section id="stories-library" class="stories-library">
+        <div class="stories-library-header">
+          <h2 class="stories-library-title">📚 Escolha uma História Mágica</h2>
+          <p class="stories-library-sub">Ouça a historinha narrada e digite palavras ou frases para virar as páginas!</p>
+        </div>
+        <div id="stories-grid" class="stories-grid" aria-label="Lista de histórias infantis"></div>
+      </section>
+
+      <!-- Story reader view -->
+      <section id="story-reader" class="story-reader hidden">
+        <div class="activity-toolbar story-toolbar">
+          <button id="btn-stories-back" class="pill-btn pill-home" type="button">
+            <span aria-hidden="true">📚</span>
+            <span>Histórias</span>
+          </button>
+
+          <div class="segmented-group story-mode-tabs" role="tablist" aria-label="Modo da história">
+            <button id="btn-story-mode-listen" class="seg-btn" data-story-mode="listen" type="button">🎧 Só Ouvir</button>
+            <button id="btn-story-mode-word" class="seg-btn active" data-story-mode="word" type="button">✨ Palavra Mágica</button>
+            <button id="btn-story-mode-sentence" class="seg-btn" data-story-mode="sentence" type="button">⌨️ Digitar Frase</button>
+          </div>
+
+          <span id="story-page-pill" class="progress-pill">Página 1 / 5</span>
+        </div>
+
+        <section class="stage-area stage-stories">
+          <div class="story-book-card">
+            <div class="story-scene-col">
+              <div id="story-scene-visual" class="story-scene-visual" role="img" aria-label="Cena da história"></div>
+            </div>
+
+            <div class="story-text-col">
+              <h2 id="story-reader-title" class="story-reader-title"></h2>
+              <p id="story-narration-text" class="story-narration-text"></p>
+
+              <div id="story-prompt-banner" class="prompt-banner" aria-live="polite"></div>
+
+              <div id="story-typing-area" class="story-typing-area"></div>
+
+              <div id="story-controls-bar" class="story-controls-bar">
+                <button id="btn-story-prev" class="pill-btn pill-home" type="button">
+                  <span aria-hidden="true">⬅️</span>
+                  <span>Anterior</span>
+                </button>
+                <button id="btn-story-listen-page" class="pill-btn pill-audio" type="button">
+                  <span aria-hidden="true">🔊</span>
+                  <span>Ouvir Página</span>
+                </button>
+                <button id="btn-story-play-all" class="pill-btn pill-gallery hidden" type="button">
+                  <span aria-hidden="true">▶️</span>
+                  <span>Ouvir História Inteira</span>
+                </button>
+                <button id="btn-story-next" class="btn-cta btn-primary story-next-btn" type="button">
+                  <span>Próxima Página</span>
+                  <span aria-hidden="true">➜</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="story-keyboard" class="keyboard-area hidden" aria-label="Teclado visual"></section>
+      </section>
     </main>
 
     <!-- FLOATING MICROPHONE LISTEN CARD (Modo Híbrido) -->
@@ -448,10 +523,11 @@
   <script defer src="js/curriculum-2.js"></script>
   <script defer src="js/curriculum-3.js"></script>
   <script defer src="js/data.js?v=3"></script>
+  <script defer src="js/stories.js?v=1"></script>
   <script defer src="js/illustrations.js"></script>
   <script defer src="js/audio-manifest.js"></script>
-  <script defer src="js/audio.js?v=6"></script>
+  <script defer src="js/audio.js?v=7"></script>
   <script defer src="js/mic.js?v=1"></script>
-  <script defer src="js/app.js?v=7"></script>
+  <script defer src="js/app.js?v=8"></script>
 </body>
 </html>

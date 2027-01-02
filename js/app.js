@@ -40,12 +40,13 @@
   const DEFAULT_PROGRESS = {
     completedWords: {},
     completedSyllables: {},
+    completedStories: {},
     nameCompletedCount: 0,
     stars: 0
   };
 
   const state = {
-    screen: 'home', // 'home' | 'words' | 'name' | 'syllables'
+    screen: 'home', // 'home' | 'words' | 'name' | 'syllables' | 'stories'
     ipHash: 'local',
     transitioning: false,
     runId: 0,
@@ -72,6 +73,17 @@
       syllableIndex: 0,
       letterIndex: 0,
       completed: false
+    },
+    storyMode: {
+      view: 'library', // 'library' | 'reader'
+      storyIndex: 0,
+      pageIndex: 0,
+      playMode: 'word', // 'listen' | 'word' | 'sentence'
+      syllableIndex: 0,
+      letterIndex: 0,
+      sentenceLetterIndex: 0,
+      pageCompleted: false,
+      playingAll: false
     }
   };
 
@@ -89,12 +101,14 @@
     dom.badgeName = $('badge-name');
     dom.badgeWords = $('badge-words');
     dom.badgeSyllables = $('badge-syllables');
+    dom.badgeStories = $('badge-stories');
 
     dom.screens = {
       home: $('screen-home'),
       words: $('screen-words'),
       name: $('screen-name'),
-      syllables: $('screen-syllables')
+      syllables: $('screen-syllables'),
+      stories: $('screen-stories')
     };
 
     // Words screen
@@ -132,6 +146,26 @@
     dom.eqExampleWord = $('eq-example-word');
     dom.syllableCompleteBar = $('syllable-complete-bar');
     dom.syllableKeyboard = $('syllable-keyboard');
+
+    // Stories screen
+    dom.storiesLibrary = $('stories-library');
+    dom.storiesGrid = $('stories-grid');
+    dom.storyReader = $('story-reader');
+    dom.btnStoriesBack = $('btn-stories-back');
+    dom.btnStoryModeListen = $('btn-story-mode-listen');
+    dom.btnStoryModeWord = $('btn-story-mode-word');
+    dom.btnStoryModeSentence = $('btn-story-mode-sentence');
+    dom.storyPagePill = $('story-page-pill');
+    dom.storySceneVisual = $('story-scene-visual');
+    dom.storyReaderTitle = $('story-reader-title');
+    dom.storyNarrationText = $('story-narration-text');
+    dom.storyPromptBanner = $('story-prompt-banner');
+    dom.storyTypingArea = $('story-typing-area');
+    dom.btnStoryPrev = $('btn-story-prev');
+    dom.btnStoryListenPage = $('btn-story-listen-page');
+    dom.btnStoryPlayAll = $('btn-story-play-all');
+    dom.btnStoryNext = $('btn-story-next');
+    dom.storyKeyboard = $('story-keyboard');
 
     // Modals
     dom.modalLevels = $('modal-levels');
@@ -187,6 +221,7 @@
     return {
       completedWords: {},
       completedSyllables: {},
+      completedStories: {},
       nameCompletedCount: 0,
       stars: 0
     };
@@ -245,6 +280,7 @@
       progress: {
         completedWords: { ...(state.progress.completedWords || {}) },
         completedSyllables: { ...(state.progress.completedSyllables || {}) },
+        completedStories: { ...(state.progress.completedStories || {}) },
         nameCompletedCount: Number(state.progress.nameCompletedCount) || 0,
         stars: Number(state.progress.stars) || 0
       },
@@ -367,6 +403,7 @@
       ? {
           completedWords: { ...(savedProgress.completedWords || {}) },
           completedSyllables: { ...(savedProgress.completedSyllables || {}) },
+          completedStories: { ...(savedProgress.completedStories || {}) },
           nameCompletedCount: Number(savedProgress.nameCompletedCount) || 0,
           stars: Number(savedProgress.stars) || 0
         }
@@ -445,11 +482,19 @@
     const totalWords = global.LauraData.WORDS.length;
     const sylDone = Object.keys(state.progress.completedSyllables).length;
     const totalSyl = global.LauraData.SYLLABLE_FAMILIES.reduce((acc, f) => acc + f.syllables.length, 0);
+    const storiesList = (global.LauraStories && global.LauraStories.STORIES) || [];
+    const storiesDone = storiesList.reduce(
+      (acc, st) => acc + (state.progress.completedStories && state.progress.completedStories[st.id] ? 1 : 0),
+      0
+    );
 
     dom.homeStars.textContent = String(state.progress.stars);
     dom.topbarStars.textContent = String(state.progress.stars);
     dom.badgeWords.textContent = `${wordsDone} / ${totalWords} palavras`;
     dom.badgeSyllables.textContent = `${sylDone} / ${totalSyl} sílabas`;
+    if (dom.badgeStories) {
+      dom.badgeStories.textContent = `${storiesDone} / ${storiesList.length} histórias`;
+    }
     dom.badgeName.textContent =
       state.progress.nameCompletedCount > 0
         ? `Escrito ${state.progress.nameCompletedCount}x ⭐`
@@ -726,6 +771,7 @@
     if (state.screen === 'words') return dom.wordKeyboard;
     if (state.screen === 'name') return dom.nameKeyboard;
     if (state.screen === 'syllables') return dom.syllableKeyboard;
+    if (state.screen === 'stories') return dom.storyKeyboard;
     return null;
   }
 
@@ -754,6 +800,7 @@
   function showScreen(name) {
     state.runId += 1;
     state.transitioning = false;
+    state.storyMode.playingAll = false;
     abortMicListening();
     global.LauraAudio.cancel();
     closeAllModals();
@@ -776,6 +823,9 @@
     } else if (name === 'syllables') {
       dom.topbarTitle.textContent = 'Aprender Sílabas';
       renderSyllableScreen(true);
+    } else if (name === 'stories') {
+      dom.topbarTitle.textContent = 'Histórias Infantis';
+      showStoriesLibrary();
     } else {
       updateStarsAndBadges();
     }
@@ -1595,6 +1645,540 @@
     renderSyllableScreen(true);
   }
 
+  // ==================== SCREEN 5: HISTÓRIAS INFANTIS ====================
+  function getStoriesList() {
+    return (global.LauraStories && global.LauraStories.STORIES) || [];
+  }
+
+  function getCurrentStory() {
+    const list = getStoriesList();
+    if (!list.length) return null;
+    return list[state.storyMode.storyIndex % list.length];
+  }
+
+  function getCurrentStoryPage() {
+    const story = getCurrentStory();
+    if (!story) return null;
+    return story.pages[state.storyMode.pageIndex % story.pages.length];
+  }
+
+  function showStoriesLibrary() {
+    abortMicListening();
+    state.storyMode.playingAll = false;
+    state.storyMode.view = 'library';
+    state.transitioning = false;
+    state.runId += 1;
+    global.LauraAudio.cancel();
+    if (dom.storiesLibrary) dom.storiesLibrary.classList.remove('hidden');
+    if (dom.storyReader) dom.storyReader.classList.add('hidden');
+    renderStoriesLibrary();
+  }
+
+  function renderStoriesLibrary() {
+    if (!dom.storiesGrid) return;
+    dom.storiesGrid.innerHTML = '';
+    getStoriesList().forEach((story, idx) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'story-card';
+      const isDone = Boolean(
+        state.progress.completedStories && state.progress.completedStories[story.id]
+      );
+      if (isDone) card.classList.add('done');
+      card.style.background = story.bgGradient || '#FFF8EC';
+      card.innerHTML = `
+        <div class="story-card-emoji" aria-hidden="true">${story.emoji}</div>
+        <div class="story-card-title">${story.title}</div>
+        <div class="story-card-sub">${story.subtitle}</div>
+        <span class="story-card-chip">${isDone ? 'Concluída ⭐' : `${story.pages.length} páginas`}</span>
+      `;
+      card.addEventListener('click', () => {
+        global.LauraAudio.playClick();
+        openStory(idx);
+      });
+      dom.storiesGrid.appendChild(card);
+    });
+  }
+
+  function openStory(storyIndex) {
+    abortMicListening();
+    state.storyMode.playingAll = false;
+    state.storyMode.view = 'reader';
+    state.storyMode.storyIndex = storyIndex;
+    state.storyMode.pageIndex = 0;
+    if (dom.storiesLibrary) dom.storiesLibrary.classList.add('hidden');
+    if (dom.storyReader) dom.storyReader.classList.remove('hidden');
+    renderStoryPage(true);
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function formatNarrationWithHighlight(narration, magicWord) {
+    const safeText = escapeHtml(narration);
+    if (!magicWord) return safeText;
+    const escapedWord = magicWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`(^|[^\\p{L}])(${escapedWord})(?=$|[^\\p{L}])`, 'iu');
+    return safeText.replace(regex, '$1<span class="story-highlight-word">$2</span>');
+  }
+
+  function updateStoryModeButtons() {
+    const mode = state.storyMode.playMode;
+    if (dom.btnStoryModeListen) dom.btnStoryModeListen.classList.toggle('active', mode === 'listen');
+    if (dom.btnStoryModeWord) dom.btnStoryModeWord.classList.toggle('active', mode === 'word');
+    if (dom.btnStoryModeSentence) {
+      dom.btnStoryModeSentence.classList.toggle('active', mode === 'sentence');
+    }
+  }
+
+  function updateStoryPlayAllButton() {
+    if (!dom.btnStoryPlayAll) return;
+    const show = state.storyMode.playMode === 'listen';
+    dom.btnStoryPlayAll.classList.toggle('hidden', !show);
+    dom.btnStoryPlayAll.innerHTML = state.storyMode.playingAll
+      ? '<span aria-hidden="true">⏹️</span><span>Parar Leitura</span>'
+      : '<span aria-hidden="true">▶️</span><span>Ouvir História Inteira</span>';
+  }
+
+  function updateStoryNextButton() {
+    const story = getCurrentStory();
+    if (!story || !dom.btnStoryNext) return;
+    const isLast = state.storyMode.pageIndex === story.pages.length - 1;
+    dom.btnStoryNext.innerHTML = isLast
+      ? '<span>Concluir História</span><span aria-hidden="true">🎉</span>'
+      : '<span>Próxima Página</span><span aria-hidden="true">➜</span>';
+    const unlocked = state.storyMode.playMode === 'listen' || state.storyMode.pageCompleted;
+    dom.btnStoryNext.disabled = !unlocked;
+    if (dom.btnStoryPrev) {
+      dom.btnStoryPrev.disabled = state.storyMode.pageIndex === 0;
+    }
+  }
+
+  function renderStoryMagicWordTiles() {
+    const page = getCurrentStoryPage();
+    if (!page || !dom.storyTypingArea) return;
+    const wordObj = page.magicWord;
+    dom.storyTypingArea.innerHTML = '';
+
+    const row = document.createElement('div');
+    row.className = 'syllables-row';
+
+    wordObj.syllables.forEach((syl, sIdx) => {
+      const group = document.createElement('div');
+      group.className = 'syllable-group is-clickable';
+      group.dataset.sylIndex = String(sIdx);
+      group.title = `Clique para ouvir a sílaba ${syl.text}`;
+      group.addEventListener('click', () => {
+        global.LauraAudio.playClick();
+        const phrase =
+          syl.letters.length === 1
+            ? `${syl.ttsSyllable}!`
+            : global.LauraAudio.buildSyllableFormula(syl);
+        global.LauraAudio.falarTexto(phrase, { triggerEl: group });
+      });
+
+      const isDone =
+        state.storyMode.pageCompleted || sIdx < state.storyMode.syllableIndex;
+      const isActive =
+        !state.storyMode.pageCompleted && sIdx === state.storyMode.syllableIndex;
+      if (isDone) group.classList.add('complete');
+      if (isActive) group.classList.add('active');
+
+      const lettersRow = document.createElement('div');
+      lettersRow.className = 'syllable-letters';
+      syl.letters.forEach((ch, lIdx) => {
+        const slot = document.createElement('div');
+        slot.className = 'letter-slot';
+        slot.textContent = ch;
+        const isFilled = isDone || (isActive && lIdx < state.storyMode.letterIndex);
+        const isCurrent = isActive && lIdx === state.storyMode.letterIndex;
+        if (isFilled) {
+          slot.classList.add('filled');
+        } else if (isCurrent) {
+          slot.classList.add('active');
+          if (!state.settings.showGhostLetter) slot.classList.add('ghost-hidden');
+        } else if (!state.settings.showGhostLetter) {
+          slot.classList.add('ghost-hidden');
+        }
+        lettersRow.appendChild(slot);
+      });
+
+      const label = document.createElement('div');
+      label.className = 'syllable-label';
+      label.textContent = isDone ? syl.text : '•'.repeat(syl.letters.length);
+
+      group.appendChild(lettersRow);
+      group.appendChild(label);
+      row.appendChild(group);
+    });
+
+    dom.storyTypingArea.appendChild(row);
+  }
+
+  function renderStorySentenceTiles() {
+    const page = getCurrentStoryPage();
+    if (!page || !dom.storyTypingArea) return;
+    const sObj = page.shortSentenceObj;
+    const curIdx = state.storyMode.sentenceLetterIndex;
+    dom.storyTypingArea.innerHTML = '';
+
+    const row = document.createElement('div');
+    row.className = 'story-sentence-row';
+
+    sObj.words.forEach((word) => {
+      const wEl = document.createElement('div');
+      wEl.className = 'story-sentence-word';
+      word.items.forEach((item) => {
+        const slot = document.createElement('div');
+        slot.className = 'letter-slot story-sentence-slot';
+        slot.textContent = item.ch;
+        if (state.storyMode.pageCompleted || item.index < curIdx) {
+          slot.classList.add('filled');
+        } else if (item.index === curIdx) {
+          slot.classList.add('active');
+          if (!state.settings.showGhostLetter) slot.classList.add('ghost-hidden');
+        } else if (!state.settings.showGhostLetter) {
+          slot.classList.add('ghost-hidden');
+        }
+        wEl.appendChild(slot);
+      });
+      row.appendChild(wEl);
+    });
+
+    dom.storyTypingArea.appendChild(row);
+  }
+
+  function renderStoryPage(shouldPlayAudio) {
+    const story = getCurrentStory();
+    const page = getCurrentStoryPage();
+    if (!story || !page) return;
+
+    state.runId += 1;
+    const myRun = state.runId;
+    state.transitioning = false;
+    state.storyMode.syllableIndex = 0;
+    state.storyMode.letterIndex = 0;
+    state.storyMode.sentenceLetterIndex = 0;
+    state.storyMode.pageCompleted = state.storyMode.playMode === 'listen';
+
+    if (dom.storyPagePill) {
+      dom.storyPagePill.textContent = `Página ${state.storyMode.pageIndex + 1} / ${story.pages.length}`;
+    }
+    if (dom.storySceneVisual) {
+      dom.storySceneVisual.textContent = page.emoji;
+      dom.storySceneVisual.style.background = story.bgGradient || '#FFF8EC';
+      dom.storySceneVisual.setAttribute('aria-label', `${story.title} — página ${page.pageNumber}`);
+    }
+    if (dom.storyReaderTitle) {
+      dom.storyReaderTitle.textContent = `${story.emoji} ${story.title}`;
+    }
+    if (dom.storyNarrationText) {
+      dom.storyNarrationText.innerHTML = formatNarrationWithHighlight(
+        page.narration,
+        page.magicWord.word
+      );
+    }
+
+    updateStoryModeButtons();
+    updateStoryPlayAllButton();
+    updateStoryNextButton();
+
+    const mode = state.storyMode.playMode;
+    if (dom.storyKeyboard) {
+      dom.storyKeyboard.classList.toggle('hidden', mode === 'listen');
+    }
+
+    if (mode === 'listen') {
+      if (dom.storyTypingArea) dom.storyTypingArea.innerHTML = '';
+      clearPromptAndShow(
+        dom.storyPromptBanner,
+        '<span>🎧 Aperte em <strong>Ouvir Página</strong> ou <strong>Ouvir História Inteira</strong> para escutar!</span>',
+        false
+      );
+      highlightTargetKey(null);
+    } else if (mode === 'word') {
+      renderStoryMagicWordTiles();
+      const firstSyl = page.magicWord.syllables[0];
+      renderPromptForSyllable(
+        dom.storyPromptBanner,
+        firstSyl,
+        0,
+        `Palavra mágica (${page.magicWord.word}): digite`
+      );
+      highlightTargetKey(getSyllableInputLetters(firstSyl)[0]);
+    } else {
+      renderStorySentenceTiles();
+      const firstKey = page.shortSentenceObj.flatInputLetters[0];
+      clearPromptAndShow(
+        dom.storyPromptBanner,
+        `<span>Digite a frase:</span> <span class="prompt-key-chip chip-active">${firstKey}</span>`,
+        false
+      );
+      highlightTargetKey(firstKey);
+    }
+
+    if (shouldPlayAudio) {
+      playCurrentStoryPageAudio(myRun);
+    }
+  }
+
+  async function playCurrentStoryPageAudio(myRun, triggerEl) {
+    const page = getCurrentStoryPage();
+    if (!page) return;
+    await global.LauraAudio.playStoryClip(page.audioClip, page.narration, {
+      triggerEl: triggerEl || dom.btnStoryListenPage
+    });
+    if (state.runId !== myRun || state.screen !== 'stories' || state.storyMode.view !== 'reader') {
+      return;
+    }
+    if (state.storyMode.pageCompleted) return;
+
+    if (state.storyMode.playMode === 'word') {
+      const syl = page.magicWord.syllables[state.storyMode.syllableIndex];
+      if (!syl) return;
+      const inputLetters = getSyllableInputLetters(syl);
+      const nextCh = inputLetters[state.storyMode.letterIndex];
+      const msg =
+        state.storyMode.letterIndex === 0
+          ? `Palavra mágica: ${page.magicWord.ttsWord}. ${global.LauraAudio.buildSyllablePrompt(syl)}`
+          : `Agora digite ${global.LauraAudio.letterName(nextCh)}.`;
+      global.LauraAudio.falarTexto(msg);
+    } else if (state.storyMode.playMode === 'sentence') {
+      const nextCh = page.shortSentenceObj.flatInputLetters[state.storyMode.sentenceLetterIndex];
+      if (nextCh) {
+        global.LauraAudio.falarTexto(`Agora digite a frase! Comece pela letra ${global.LauraAudio.letterName(nextCh)}.`);
+      }
+    }
+  }
+
+  async function handleStoryWordLetterInput(letter) {
+    const page = getCurrentStoryPage();
+    if (!page || state.storyMode.pageCompleted) return;
+    const wordObj = page.magicWord;
+    const syl = wordObj.syllables[state.storyMode.syllableIndex];
+    const inputLetters = getSyllableInputLetters(syl);
+    const expected = inputLetters[state.storyMode.letterIndex];
+
+    if (letter !== expected) {
+      onWrongLetter(letter, expected);
+      return;
+    }
+
+    global.LauraAudio.cancel();
+    global.LauraAudio.playKeyCorrect();
+    flashKey(letter, 'is-correct', 240);
+    state.storyMode.letterIndex += 1;
+
+    if (state.storyMode.letterIndex < inputLetters.length) {
+      renderStoryMagicWordTiles();
+      renderPromptForSyllable(dom.storyPromptBanner, syl, state.storyMode.letterIndex);
+      highlightTargetKey(inputLetters[state.storyMode.letterIndex]);
+      global.LauraAudio.speakLetterNext(inputLetters[state.storyMode.letterIndex]);
+      return;
+    }
+
+    state.transitioning = true;
+    const myRun = state.runId;
+    const isLastSyl = state.storyMode.syllableIndex === wordObj.syllables.length - 1;
+    state.storyMode.syllableIndex += 1;
+    state.storyMode.letterIndex = 0;
+
+    renderStoryMagicWordTiles();
+    renderPromptFormula(dom.storyPromptBanner, syl);
+    highlightTargetKey(null);
+    global.LauraAudio.playSyllableComplete();
+
+    await global.LauraAudio.speakSyllableResult(syl);
+    if (state.runId !== myRun || state.screen !== 'stories') return;
+
+    if (!isLastSyl) {
+      const stillActive = await promptMicRepeatSyllable(syl, myRun);
+      if (!stillActive || state.screen !== 'stories') return;
+      const nextSyl = wordObj.syllables[state.storyMode.syllableIndex];
+      state.transitioning = false;
+      renderStoryMagicWordTiles();
+      renderPromptForSyllable(dom.storyPromptBanner, nextSyl, 0);
+      highlightTargetKey(getSyllableInputLetters(nextSyl)[0]);
+      global.LauraAudio.falarTexto(
+        `Agora a sílaba ${nextSyl.ttsSyllable}! ${global.LauraAudio.buildSyllablePrompt(nextSyl)}`
+      );
+      return;
+    }
+
+    state.storyMode.pageCompleted = true;
+    state.transitioning = false;
+    updateStoryNextButton();
+    clearPromptAndShow(
+      dom.storyPromptBanner,
+      `<span>🎉 Muito bem! Você escreveu</span> <span class="prompt-key-chip chip-done">${wordObj.word}</span> <span>! Pode virar a página!</span>`,
+      true
+    );
+    global.LauraAudio.playWordCelebration();
+    burstConfetti(32);
+
+    const story = getCurrentStory();
+    if (story && state.storyMode.pageIndex === story.pages.length - 1) {
+      completeCurrentStory();
+    } else {
+      await global.LauraAudio.falarTexto(`Muito bem! Você escreveu ${wordObj.ttsWord}! Pode virar a página.`);
+    }
+  }
+
+  async function handleStorySentenceLetterInput(letter) {
+    const page = getCurrentStoryPage();
+    if (!page || state.storyMode.pageCompleted) return;
+    const flat = page.shortSentenceObj.flatInputLetters;
+    const expected = flat[state.storyMode.sentenceLetterIndex];
+
+    if (letter !== expected) {
+      onWrongLetter(letter, expected);
+      return;
+    }
+
+    global.LauraAudio.cancel();
+    global.LauraAudio.playKeyCorrect();
+    flashKey(letter, 'is-correct', 220);
+    state.storyMode.sentenceLetterIndex += 1;
+
+    if (state.storyMode.sentenceLetterIndex < flat.length) {
+      const nextCh = flat[state.storyMode.sentenceLetterIndex];
+      renderStorySentenceTiles();
+      clearPromptAndShow(
+        dom.storyPromptBanner,
+        `<span>Isso! Próxima letra:</span> <span class="prompt-key-chip chip-active">${nextCh}</span>`,
+        false
+      );
+      highlightTargetKey(nextCh);
+      return;
+    }
+
+    state.storyMode.pageCompleted = true;
+    renderStorySentenceTiles();
+    highlightTargetKey(null);
+    updateStoryNextButton();
+    clearPromptAndShow(
+      dom.storyPromptBanner,
+      '<span>🎉 Frase completa! Muito bem! Pode virar a página!</span>',
+      true
+    );
+    global.LauraAudio.playWordCelebration();
+    burstConfetti(36);
+
+    const story = getCurrentStory();
+    if (story && state.storyMode.pageIndex === story.pages.length - 1) {
+      completeCurrentStory();
+    } else {
+      await global.LauraAudio.falarTexto(`Incrível! Você escreveu: ${page.shortSentenceObj.ttsText}!`);
+    }
+  }
+
+  function completeCurrentStory() {
+    const story = getCurrentStory();
+    if (!story) return;
+    state.progress.completedStories = state.progress.completedStories || {};
+    if (!state.progress.completedStories[story.id]) {
+      state.progress.completedStories[story.id] = true;
+      state.progress.stars += 3;
+      saveStorage();
+      updateStarsAndBadges();
+    }
+    burstConfetti(58);
+    global.LauraAudio.playWordCelebration();
+    const firstName = getChildProfile().firstName;
+    global.LauraAudio.falarTexto(
+      `Parabéns, ${firstName}! Você terminou a história ${story.title}!`
+    );
+    clearPromptAndShow(
+      dom.storyPromptBanner,
+      `<span>🏆 Parabéns, ${firstName}! História <strong>${story.title}</strong> concluída! ⭐</span>`,
+      true
+    );
+  }
+
+  async function toggleStoryPlayAll() {
+    if (state.storyMode.playingAll) {
+      state.storyMode.playingAll = false;
+      state.runId += 1;
+      global.LauraAudio.cancel();
+      updateStoryPlayAllButton();
+      return;
+    }
+
+    const story = getCurrentStory();
+    if (!story) return;
+    state.storyMode.playingAll = true;
+    state.runId += 1;
+    const myRun = state.runId;
+    updateStoryPlayAllButton();
+
+    for (let p = state.storyMode.pageIndex; p < story.pages.length; p++) {
+      if (!state.storyMode.playingAll || state.runId !== myRun || state.screen !== 'stories') {
+        break;
+      }
+      state.storyMode.pageIndex = p;
+      const page = story.pages[p];
+      if (dom.storyPagePill) {
+        dom.storyPagePill.textContent = `Página ${p + 1} / ${story.pages.length}`;
+      }
+      if (dom.storySceneVisual) dom.storySceneVisual.textContent = page.emoji;
+      if (dom.storyNarrationText) {
+        dom.storyNarrationText.innerHTML = formatNarrationWithHighlight(
+          page.narration,
+          page.magicWord.word
+        );
+      }
+      updateStoryNextButton();
+
+      const ok = await global.LauraAudio.playStoryClip(page.audioClip, page.narration, {
+        triggerEl: dom.btnStoryPlayAll
+      });
+      if (!ok || !state.storyMode.playingAll || state.runId !== myRun) break;
+      if (p < story.pages.length - 1) {
+        const cont = await waitWhileSameRun(700, myRun);
+        if (!cont || !state.storyMode.playingAll) break;
+      } else {
+        completeCurrentStory();
+      }
+    }
+
+    state.storyMode.playingAll = false;
+    updateStoryPlayAllButton();
+  }
+
+  function setStoryPlayMode(mode) {
+    abortMicListening();
+    state.storyMode.playingAll = false;
+    state.storyMode.playMode = mode;
+    renderStoryPage(mode !== 'listen');
+  }
+
+  function goToPrevStoryPage() {
+    abortMicListening();
+    state.storyMode.playingAll = false;
+    if (state.storyMode.pageIndex > 0) {
+      state.storyMode.pageIndex -= 1;
+      renderStoryPage(true);
+    }
+  }
+
+  function goToNextStoryPage() {
+    const story = getCurrentStory();
+    if (!story) return;
+    abortMicListening();
+    state.storyMode.playingAll = false;
+    if (state.storyMode.pageIndex < story.pages.length - 1) {
+      state.storyMode.pageIndex += 1;
+      renderStoryPage(true);
+    } else {
+      completeCurrentStory();
+      showStoriesLibrary();
+    }
+  }
+
   // ==================== SHARED INPUT HANDLING ====================
   function onWrongLetter(pressed, expected) {
     global.LauraAudio.playKeyHint();
@@ -1619,6 +2203,12 @@
       handleNameLetterInput(letter);
     } else if (state.screen === 'syllables') {
       handleSyllableLetterInput(letter);
+    } else if (state.screen === 'stories' && state.storyMode.view === 'reader') {
+      if (state.storyMode.playMode === 'word') {
+        handleStoryWordLetterInput(letter);
+      } else if (state.storyMode.playMode === 'sentence') {
+        handleStorySentenceLetterInput(letter);
+      }
     }
   }
 
@@ -1646,6 +2236,13 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (state.screen === 'home') return;
 
+    if (e.key === ' ' || e.key === 'Enter') {
+      const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
+      if (tag === 'BUTTON' || tag === 'A' || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') {
+        return;
+      }
+    }
+
     if (e.key === ' ') {
       if (state.screen === 'words' && state.wordMode.completed) {
         e.preventDefault();
@@ -1653,6 +2250,13 @@
       } else if (state.screen === 'syllables' && state.syllableMode.completed) {
         e.preventDefault();
         goToNextSyllable();
+      } else if (
+        state.screen === 'stories' &&
+        state.storyMode.view === 'reader' &&
+        (state.storyMode.playMode === 'listen' || state.storyMode.pageCompleted)
+      ) {
+        e.preventDefault();
+        goToNextStoryPage();
       } else if (state.screen === 'name') {
         e.preventDefault();
       }
@@ -1666,6 +2270,13 @@
       } else if (state.screen === 'syllables' && state.syllableMode.completed) {
         e.preventDefault();
         goToNextSyllable();
+      } else if (
+        state.screen === 'stories' &&
+        state.storyMode.view === 'reader' &&
+        (state.storyMode.playMode === 'listen' || state.storyMode.pageCompleted)
+      ) {
+        e.preventDefault();
+        goToNextStoryPage();
       } else if (state.screen === 'name' && state.nameMode.completed) {
         e.preventDefault();
         startNameMode(state.nameMode.variant, true);
@@ -2110,6 +2721,26 @@
       highlightTargetKey(
         state.syllableMode.completed ? null : getSyllableInputLetters(syl)[state.syllableMode.letterIndex]
       );
+    } else if (state.screen === 'stories' && state.storyMode.view === 'reader') {
+      const page = getCurrentStoryPage();
+      if (!page) return;
+      if (state.storyMode.playMode === 'word') {
+        renderStoryMagicWordTiles();
+        highlightTargetKey(
+          state.storyMode.pageCompleted
+            ? null
+            : getSyllableInputLetters(page.magicWord.syllables[state.storyMode.syllableIndex])[
+                state.storyMode.letterIndex
+              ]
+        );
+      } else if (state.storyMode.playMode === 'sentence') {
+        renderStorySentenceTiles();
+        highlightTargetKey(
+          state.storyMode.pageCompleted
+            ? null
+            : page.shortSentenceObj.flatInputLetters[state.storyMode.sentenceLetterIndex]
+        );
+      }
     }
   }
 
@@ -2121,6 +2752,8 @@
       speakNameIntroAndCurrent(triggerEl);
     } else if (state.screen === 'syllables') {
       speakCurrentSyllablePrompt(triggerEl);
+    } else if (state.screen === 'stories' && state.storyMode.view === 'reader') {
+      playCurrentStoryPageAudio(state.runId, triggerEl);
     }
   }
 
@@ -2524,18 +3157,71 @@
       global.LauraAudio.setSfxEnabled(state.settings.sfxEnabled);
       saveStorage();
     });
+    // Stories controls
+    if (dom.btnStoriesBack) {
+      dom.btnStoriesBack.addEventListener('click', () => {
+        global.LauraAudio.playClick();
+        showStoriesLibrary();
+      });
+    }
+    if (dom.btnStoryModeListen) {
+      dom.btnStoryModeListen.addEventListener('click', () => {
+        global.LauraAudio.playClick();
+        setStoryPlayMode('listen');
+      });
+    }
+    if (dom.btnStoryModeWord) {
+      dom.btnStoryModeWord.addEventListener('click', () => {
+        global.LauraAudio.playClick();
+        setStoryPlayMode('word');
+      });
+    }
+    if (dom.btnStoryModeSentence) {
+      dom.btnStoryModeSentence.addEventListener('click', () => {
+        global.LauraAudio.playClick();
+        setStoryPlayMode('sentence');
+      });
+    }
+    if (dom.btnStoryPrev) {
+      dom.btnStoryPrev.addEventListener('click', () => {
+        global.LauraAudio.playClick();
+        goToPrevStoryPage();
+      });
+    }
+    if (dom.btnStoryNext) {
+      dom.btnStoryNext.addEventListener('click', () => {
+        global.LauraAudio.playClick();
+        goToNextStoryPage();
+      });
+    }
+    if (dom.btnStoryListenPage) {
+      dom.btnStoryListenPage.addEventListener('click', () => {
+        global.LauraAudio.playClick();
+        state.storyMode.playingAll = false;
+        updateStoryPlayAllButton();
+        playCurrentStoryPageAudio(state.runId, dom.btnStoryListenPage);
+      });
+    }
+    if (dom.storySceneVisual) {
+      dom.storySceneVisual.addEventListener('click', () => {
+        global.LauraAudio.playClick();
+        playCurrentStoryPageAudio(state.runId, dom.storySceneVisual);
+      });
+    }
+    if (dom.btnStoryPlayAll) {
+      dom.btnStoryPlayAll.addEventListener('click', () => {
+        global.LauraAudio.playClick();
+        toggleStoryPlayAll();
+      });
+    }
+
     $('btn-reset-progress').addEventListener('click', () => {
       if (
         window.confirm(
           `Tem certeza que deseja zerar todas as estrelinhas de ${getChildProfile().firstName}?`
         )
       ) {
-        state.progress = {
-          completedWords: {},
-          completedSyllables: {},
-          nameCompletedCount: 0,
-          stars: 0
-        };
+        state.progress = cloneDefaultProgress();
         saveStorage();
         updateStarsAndBadges();
         closeAllModals();
@@ -2557,6 +3243,7 @@
     buildKeyboard(dom.wordKeyboard);
     buildKeyboard(dom.nameKeyboard);
     buildKeyboard(dom.syllableKeyboard);
+    if (dom.storyKeyboard) buildKeyboard(dom.storyKeyboard);
 
     global.LauraAudio.initVoices(populateVoices);
     global.LauraAudio.setStateChangeListener((status, _el, source) => {

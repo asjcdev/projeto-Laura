@@ -822,6 +822,39 @@
     return speakSequence([{ text: clean, ...opts }], { triggerEl: opts.triggerEl });
   }
 
+  async function playStoryClip(clipPath, fallbackText, opts) {
+    cancel();
+    const myToken = speechToken;
+    if (!speechEnabled) {
+      setAudioUIState('idle', null);
+      return true;
+    }
+
+    const triggerEl = opts && opts.triggerEl;
+    if (clipPath) {
+      lastAudioSource = 'story-mp3';
+      try {
+        const res = await playAudioUrl(clipPath, myToken, {
+          ...(opts || {}),
+          triggerEl,
+          preserveNativeRate: Math.abs(rate - 0.88) < 0.02
+        });
+        if (!res.active) return false;
+        if (res.ok) return true;
+      } catch (_) {} finally {
+        if (myToken === speechToken) {
+          setAudioUIState('idle', null);
+        }
+      }
+    }
+
+    if (myToken !== speechToken) return false;
+    if (fallbackText) {
+      return falarTexto(fallbackText, opts);
+    }
+    return true;
+  }
+
   function speak(text, opts) {
     return falarTexto(text, opts);
   }
@@ -1028,6 +1061,7 @@
     setSfxEnabled,
     cancel,
     falarTexto,
+    playStoryClip,
     speak,
     speakSequence,
     letterName,
